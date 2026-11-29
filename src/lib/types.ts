@@ -1,0 +1,364 @@
+export type UserRole = "user" | "organizer" | "admin";
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  passwordHash?: string;
+  avatarUrl?: string;
+  bio?: string;
+  role: UserRole;
+  isVerified: boolean;
+  isSuspended?: boolean;
+  planTier: "free" | "organizer_pro" | "esports_studio";
+  createdAt: string;
+}
+
+export interface TeamRecord {
+  id: string;
+  captainUsername: string;
+  name: string;
+  tag: string;
+  game: string;
+  inviteCode: string;
+  members: string[];
+  createdAt: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  status: "open" | "reviewed";
+  createdAt: string;
+}
+
+export interface ConnectedAccount {
+  id: string;
+  userId: string;
+  platform: "youtube" | "instagram" | "google" | "supercell";
+  handle: string;
+  accountType: string;
+  connectedAt: string;
+  status: "connected" | "requires_reauth";
+}
+
+export type GiveawayPlatform = "youtube" | "instagram" | "manual";
+
+export interface GiveawayComment {
+  id: string;
+  externalCommentId?: string;
+  username: string;
+  displayName?: string;
+  avatarUrl?: string;
+  commentText: string;
+  commentedAt: string;
+  likeCount?: number;
+  subscriberCount?: number;
+  isSubscriber?: boolean;
+}
+
+export interface GiveawayWinnerRecord {
+  id: string;
+  rank: number;
+  username: string;
+  avatarUrl?: string;
+  winningComment: string;
+  certificateCode: string;
+  claimed: boolean;
+}
+
+export interface GiveawayDrawLog {
+  id: string;
+  giveawayId: string;
+  giveawayTitle: string;
+  platform: GiveawayPlatform;
+  sourceUrl?: string;
+  prizeTitle: string;
+  hostUsername: string;
+  totalImported: number;
+  eligibleCount: number;
+  duplicatesRemoved: number;
+  keywordFilter?: string;
+  excludedPreviousWinners: boolean;
+  snapshotSha256: string;
+  rngAlgorithm: string;
+  winners: GiveawayWinnerRecord[];
+  drawnAt: string;
+  dataSource: "official_api" | "csv_import" | "manual_entry" | "sample_dataset";
+}
+
+export type GameSlug =
+  | "clash-of-clans"
+  | "bgmi"
+  | "free-fire"
+  | "valorant"
+  | "minecraft"
+  | string;
+
+export type TournamentFormat =
+  | "solo"
+  | "duo"
+  | "squad"
+  | "5v5"
+  | "clan_war"
+  | "1v1";
+
+export type BracketType =
+  | "single_elimination"
+  | "double_elimination"
+  | "round_robin"
+  | "league";
+
+export type TournamentStatus =
+  | "upcoming"
+  | "registration_open"
+  | "live"
+  | "completed";
+
+export interface TournamentMatch {
+  id: string;
+  tournamentId: string;
+  roundNumber: number;
+  matchNumber: number;
+  bracketSide: "winners" | "losers" | "finals" | "group";
+  participantA: string;
+  participantB: string;
+  scoreA: number;
+  scoreB: number;
+  winner?: string;
+  scheduledAt: string;
+  roomCode?: string;
+  status: "scheduled" | "live" | "submitted" | "verified" | "disputed";
+  proofNote?: string;
+}
+
+export interface TournamentStanding {
+  rank: number;
+  participantName: string;
+  played: number;
+  wins: number;
+  losses: number;
+  kills?: number;
+  placementPoints?: number;
+  points: number;
+}
+
+export interface Tournament {
+  id: string;
+  slug: string;
+  title: string;
+  gameSlug: GameSlug;
+  gameName: string;
+  description: string;
+  format: TournamentFormat;
+  bracketType: BracketType;
+  visibility: "public" | "private";
+  maxParticipants: number;
+  registeredParticipants: string[];
+  registrationDeadline: string;
+  startsAt: string;
+  prizeInfo: string;
+  rulesText: string;
+  isFreeEntry: boolean;
+  organizerName: string;
+  status: TournamentStatus;
+  isApproved: boolean;
+  matches: TournamentMatch[];
+  standings: TournamentStanding[];
+  createdAt: string;
+}
+
+// Clash of Clans Flagship Types
+export interface CocPlayer {
+  id: string;
+  playerTag: string;
+  inGameName: string;
+  townHallLevel: number;
+  trophies: number;
+  warStars: number;
+  clanTag?: string;
+  clanName?: string;
+  isVerified: boolean;
+  source: "official_api" | "manual_entry";
+}
+
+export interface CocClan {
+  id: string;
+  clanTag: string;
+  name: string;
+  description: string;
+  clanLevel: number;
+  warLeague: string;
+  leaderName: string;
+  memberCount: number;
+  verificationStatus: "pending" | "verified" | "rejected";
+  wins: number;
+  totalStars: number;
+  avgDestruction: number;
+  roster: Array<{
+    playerTag: string;
+    inGameName: string;
+    townHallLevel: number;
+    role: "leader" | "co_leader" | "elder" | "member";
+  }>;
+  createdAt: string;
+}
+
+export interface CocAttackRecord {
+  id: string;
+  attackerName: string;
+  attackerTag: string;
+  defenderName: string;
+  side: "A" | "B";
+  stars: 0 | 1 | 2 | 3;
+  destructionPercent: number;
+  verified: boolean;
+  createdAt: string;
+}
+
+export interface CocDispute {
+  id: string;
+  fixtureId: string;
+  tournamentTitle: string;
+  raisedBy: string;
+  reason: string;
+  evidenceUrl?: string;
+  status: "open" | "under_review" | "resolved" | "dismissed";
+  resolutionNotes?: string;
+  createdAt: string;
+}
+
+export interface CocFixture {
+  id: string;
+  tournamentId: string;
+  roundNumber: number;
+  matchNumber: number;
+  sideAName: string;
+  sideATag: string;
+  sideBName: string;
+  sideBTag: string;
+  prepStartsAt: string;
+  battleStartsAt: string;
+  battleEndsAt: string;
+  challengeProtocol: string;
+  // Separate raw in-game war result vs verified custom tournament points
+  inGameWarResult?: string;
+  submittedStarsA: number;
+  submittedDestructionA: number;
+  submittedStarsB: number;
+  submittedDestructionB: number;
+  verifiedStarsA?: number;
+  verifiedDestructionA?: number;
+  verifiedStarsB?: number;
+  verifiedDestructionB?: number;
+  customPointsA: number;
+  customPointsB: number;
+  status: "scheduled" | "prep" | "battle" | "submitted" | "verified" | "disputed";
+  winnerTag?: string;
+  evidenceNotes?: string;
+  attacks: CocAttackRecord[];
+}
+
+export interface CocTournament {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: "clan_vs_clan" | "individual_1v1";
+  format:
+    | "5v5"
+    | "10v10"
+    | "15v15"
+    | "30v30"
+    | "custom_war"
+    | "1v1_bo1"
+    | "1v1_bo3"
+    | "best_attacker"
+    | "best_defender"
+    | "clan_league";
+  bracketType: BracketType;
+  warSize?: number;
+  minTownHall: number;
+  maxTownHall: number;
+  thDivisionLabel: string;
+  maxParticipants: number;
+  isFreeEntry: true; // Always free per Supercell guidelines & compliance
+  sponsorPrizeSummary: string;
+  challengeProtocol: string;
+  scoringRules: {
+    threeStar: number;
+    twoStar: number;
+    oneStar: number;
+    zeroStar: number;
+    tiebreaker: "destruction_percent";
+  };
+  organizerName: string;
+  status: TournamentStatus;
+  isApproved: boolean;
+  registeredSides: Array<{
+    id: string;
+    name: string;
+    tag: string;
+    thLevel?: number;
+    seed: number;
+    verified: boolean;
+  }>;
+  fixtures: CocFixture[];
+  createdAt: string;
+}
+
+export interface CocWarChallenge {
+  id: string;
+  challengerClanName: string;
+  challengerClanTag: string;
+  warSize: 5 | 10 | 15 | 30;
+  minTownHall: number;
+  maxTownHall: number;
+  proposedTime: string;
+  notes: string;
+  acceptedByClanName?: string;
+  acceptedByClanTag?: string;
+  status: "open" | "accepted" | "confirmed" | "completed";
+  createdAt: string;
+}
+
+export interface CocChampion {
+  id: string;
+  tournamentTitle: string;
+  seasonLabel: string;
+  category: "Clan vs Clan" | "Individual 1v1";
+  winnerName: string;
+  winnerTag: string;
+  totalStars: number;
+  avgDestruction: number;
+  crownedAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface PlatformStore {
+  users: UserProfile[];
+  connectedAccounts: ConnectedAccount[];
+  teams: TeamRecord[];
+  contactMessages: ContactMessage[];
+  giveawayDraws: GiveawayDrawLog[];
+  tournaments: Tournament[];
+  cocClans: CocClan[];
+  cocPlayers: CocPlayer[];
+  cocTournaments: CocTournament[];
+  cocChallenges: CocWarChallenge[];
+  cocDisputes: CocDispute[];
+  cocChampions: CocChampion[];
+  auditLogs: AuditLogEntry[];
+}
