@@ -30,9 +30,9 @@ export async function POST(request: Request) {
       );
     }
 
-    // Fetch video snippet metadata
+    // Fetch video snippet, status & liveStreamingDetails metadata
     const videoRes = await fetch(
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${encodeURIComponent(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,liveStreamingDetails&id=${encodeURIComponent(
         videoId
       )}&key=${encodeURIComponent(apiKey)}`,
       { cache: "no-store" }
@@ -78,13 +78,73 @@ export async function POST(request: Request) {
       );
 
       if (!res.ok) {
-        const err = await res.text();
+        const errJson = await res.json().catch(() => null);
+        const reason = errJson?.error?.errors?.[0]?.reason || "";
+        const apiMessage =
+          errJson?.error?.message || `YouTube API error (${res.status})`;
+
+        // Try fallback via allThreadsRelatedToChannelId when direct videoId returns 403
+        if (res.status === 403 && videoItem.snippet?.channelId && !initialPageToken) {
+          const chRes = await fetch(
+            `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${encodeURIComponent(
+              videoItem.snippet.channelId
+            )}&maxResults=100&textFormat=plainText&key=${encodeURIComponent(apiKey)}`,
+            { cache: "no-store" }
+          );
+          if (chRes.ok) {
+            const chData = await chRes.json();
+            const matched = (chData.items || []).filter(
+              (item: { snippet?: { videoId?: string } }) =>
+                item.snippet?.videoId === videoId
+            );
+            if (matched.length > 0) {
+              for (const item of matched) {
+                const top = item.snippet?.topLevelComment;
+                const s = top?.snippet;
+                if (!s) continue;
+                comments.push({
+                  id: top.id,
+                  externalCommentId: top.id,
+                  username: s.authorDisplayName || "YouTube User",
+                  displayName: s.authorDisplayName || "YouTube User",
+                  avatarUrl: s.authorProfileImageUrl,
+                  commentText: s.textDisplay || "",
+                  commentedAt: s.publishedAt || new Date().toISOString(),
+                  likeCount: Number(s.likeCount || 0),
+                });
+              }
+              return NextResponse.json({
+                configured: true,
+                videoId,
+                videoTitle: videoItem.snippet?.title,
+                channelTitle: videoItem.snippet?.channelTitle,
+                totalCommentCountStat: comments.length,
+                comments,
+                hasMorePages: false,
+                nextPageToken: null,
+                dataSource: "official_api",
+              });
+            }
+          }
+        }
+
+        const friendlyError =
+          reason === "commentsDisabled"
+            ? `Comments are disabled on "${videoItem.snippet?.title || videoId}".`
+            : res.status === 403 && videoItem.liveStreamingDetails
+            ? `YouTube restricts Data API v3 comment retrieval (403 forbidden) on this finished livestream ("${videoItem.snippet?.title}"). Standard videos/Shorts on this channel work directly, or you can paste/import entries via CSV below.`
+            : res.status === 403
+            ? `YouTube restricted API comment access (403 ${reason || "forbidden"}) for "${videoItem.snippet?.title || videoId}". Try another video on the channel or use CSV Import below.`
+            : `YouTube commentThreads.list error (${res.status}): ${apiMessage}`;
+
         return NextResponse.json(
           {
             configured: true,
-            error: `YouTube commentThreads.list error (${res.status}): ${err.slice(0, 180)}`,
+            videoTitle: videoItem.snippet?.title,
+            channelTitle: videoItem.snippet?.channelTitle,
+            error: friendlyError,
           },
-          { status: 502 }
+          { status: res.status === 403 ? 403 : 502 }
         );
       }
 

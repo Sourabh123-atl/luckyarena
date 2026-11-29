@@ -160,8 +160,11 @@ export default function YouTubeGiveawayPage() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.videoTitle) setGiveawayTitle(data.videoTitle);
+        if (data.channelTitle) setVideoChannel(data.channelTitle);
+        setApiUnconfiguredMsg(data.error || "Unable to fetch comments.");
         toast({
-          title: "Fetch failed",
+          title: "YouTube Comment Access Restricted",
           description: data.error || "Unable to fetch comments.",
           type: "error",
         });
@@ -323,7 +326,11 @@ export default function YouTubeGiveawayPage() {
     >
       {apiUnconfiguredMsg && (
         <ConfigNoticeBanner
-          title="YouTube Data API v3 Key Missing"
+          title={
+            apiUnconfiguredMsg.includes("YOUTUBE_API_KEY")
+              ? "YouTube Data API v3 Key Missing"
+              : "YouTube Comment Access Notice"
+          }
           message={apiUnconfiguredMsg}
         />
       )}
