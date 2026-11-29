@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getIntegrationStatus } from "@/lib/env";
+import { IG_TOKEN_COOKIE } from "@/app/api/auth/instagram/callback/route";
 
 export async function GET() {
   const status = getIntegrationStatus();
+  const cookieStore = await cookies();
+  const hasToken = Boolean(cookieStore.get(IG_TOKEN_COOKIE)?.value);
+
   if (!status.metaInstagram) {
     return NextResponse.json({
       configured: false,
+      connected: false,
       message:
-        "META_APP_ID and META_APP_SECRET are not configured. Official Instagram comment retrieval requires Meta OAuth for eligible Professional (Creator/Business) accounts. Use CSV or manual participant import as fallback.",
+        "META_APP_ID and META_APP_SECRET are not configured. Official Instagram comment retrieval requires Meta OAuth for eligible Professional (Creator/Business) accounts. Use CSV upload or manual participant import as fallback.",
     });
   }
 
@@ -22,6 +28,7 @@ export async function GET() {
 
   return NextResponse.json({
     configured: true,
+    connected: hasToken,
     oauthUrl: authUrl,
   });
 }
@@ -30,7 +37,11 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const mediaId = String(body?.mediaId || "").trim();
-    const accessToken = String(body?.accessToken || "").trim();
+    const cookieStore = await cookies();
+    const accessToken =
+      String(body?.accessToken || "").trim() ||
+      cookieStore.get(IG_TOKEN_COOKIE)?.value ||
+      "";
 
     if (!process.env.META_APP_ID || !process.env.META_APP_SECRET) {
       return NextResponse.json({
@@ -45,7 +56,7 @@ export async function POST(request: Request) {
         {
           configured: true,
           error:
-            "Authorized Instagram mediaId and OAuth access token are required.",
+            "Connect your Instagram Professional account via Meta OAuth and select a post first.",
         },
         { status: 400 }
       );
