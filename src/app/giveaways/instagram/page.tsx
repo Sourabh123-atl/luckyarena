@@ -99,6 +99,11 @@ export default function InstagramGiveawayPage() {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showPasteBox, setShowPasteBox] = React.useState(false);
   const [pasteInput, setPasteInput] = React.useState("");
+  const [showTokenBox, setShowTokenBox] = React.useState(false);
+  const [manualAccessToken, setManualAccessToken] = React.useState("");
+  const [graphHost, setGraphHost] = React.useState<"facebook" | "instagram">(
+    "facebook"
+  );
 
   const [drawing, setDrawing] = React.useState(false);
   const [rollingName, setRollingName] = React.useState<string | null>(null);
@@ -140,10 +145,10 @@ export default function InstagramGiveawayPage() {
               if (md.igUsername) setIgUsername(md.igUsername);
               setMediaList(md.media || []);
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [toast]);
 
   const filteredComments = React.useMemo(() => {
@@ -190,6 +195,8 @@ export default function InstagramGiveawayPage() {
         body: JSON.stringify({
           url: overrideMediaId ? undefined : postUrl,
           mediaId: overrideMediaId || selectedMediaId || undefined,
+          accessToken: manualAccessToken.trim() || undefined,
+          graphHost,
           maxPages: 3,
           after: appendCursor,
         }),
@@ -225,6 +232,10 @@ export default function InstagramGiveawayPage() {
       setComments((prev) => (isMore ? [...prev, ...incoming] : incoming));
       setNextCursor(data.nextCursor || null);
       if (data.mediaId) setSelectedMediaId(data.mediaId);
+      if (data.graphHost === "instagram" || data.graphHost === "facebook") {
+        setGraphHost(data.graphHost);
+      }
+      if (data.igUsername) setIgUsername(data.igUsername);
       if (data.postCaption && !isMore) {
         setGiveawayTitle(data.postCaption.slice(0, 64));
       }
@@ -268,12 +279,22 @@ export default function InstagramGiveawayPage() {
     if (rows.length === 0) return;
 
     const imported: GiveawayComment[] = rows.map((line, i) => {
-      const [user, ...rest] = line.split(",");
-      const handle = (user || `ig_user_${i + 1}`).trim();
+      let handle = "";
+      let comment = "";
+      if (line.includes(",")) {
+        const [u, ...rest] = line.split(",");
+        handle = (u || "").trim();
+        comment = rest.join(",").trim();
+      } else {
+        const parts = line.split(/\s+/);
+        handle = (parts[0] || "").trim();
+        comment = parts.slice(1).join(" ").trim();
+      }
+      const cleanHandle = (handle || `ig_user_${i + 1}`).replace(/^@+/, "");
       return {
         id: `ig-man-${i}-${Date.now()}`,
-        username: handle.startsWith("@") ? handle : `@${handle}`,
-        commentText: rest.join(",").trim() || "Giveaway entry",
+        username: `@${cleanHandle}`,
+        commentText: comment || "Giveaway entry",
         commentedAt: new Date().toISOString(),
       };
     });
@@ -281,6 +302,7 @@ export default function InstagramGiveawayPage() {
     setDataSource("manual_entry");
     setShowPasteBox(false);
     setDrawResult(null);
+    setApiNotice(null);
     toast({
       title: "Entries added",
       description: `Loaded ${imported.length} participants.`,
@@ -461,6 +483,13 @@ export default function InstagramGiveawayPage() {
                     )}
                     <button
                       type="button"
+                      onClick={() => setShowTokenBox((v) => !v)}
+                      className="inline-flex h-7 items-center rounded-lg border border-[#302D55] bg-[#1D1B3B] px-2.5 text-[11px] font-medium text-[#F5F5FF] hover:border-[#6366F1]"
+                    >
+                      Use Meta Access Token
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setShowPasteBox(true)}
                       className="inline-flex h-7 items-center rounded-lg border border-[#302D55] bg-[#1D1B3B] px-2.5 text-[11px] font-medium text-[#F5F5FF] hover:border-[#6366F1]"
                     >
@@ -493,11 +522,10 @@ export default function InstagramGiveawayPage() {
                         if (post.permalink) setPostUrl(post.permalink);
                         void handleFetchByLink(undefined, post.id);
                       }}
-                      className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                        selectedMediaId === post.id
-                          ? "border-pink-400 bg-pink-500/10"
-                          : "border-[#302D55] bg-[#100F26] hover:border-[#6366F1]"
-                      }`}
+                      className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${selectedMediaId === post.id
+                        ? "border-pink-400 bg-pink-500/10"
+                        : "border-[#302D55] bg-[#100F26] hover:border-[#6366F1]"
+                        }`}
                     >
                       <span className="line-clamp-1 font-medium text-[#F5F5FF]">
                         {post.caption || `Post ${post.id}`}
@@ -556,6 +584,14 @@ export default function InstagramGiveawayPage() {
               >
                 {showPasteBox ? "Hide manual paste" : "Paste comments manually"}
               </button>
+              <span className="text-[#302D55]">•</span>
+              <button
+                type="button"
+                onClick={() => setShowTokenBox((v) => !v)}
+                className="font-medium text-[#A5A4C4] hover:text-[#F5F5FF]"
+              >
+                {showTokenBox ? "Hide Meta token" : "Use Meta Access Token"}
+              </button>
               <span className="ml-auto flex items-center gap-3 text-[#A5A4C4]">
                 {nextCursor && (
                   <Button
@@ -578,6 +614,40 @@ export default function InstagramGiveawayPage() {
                 </span>
               </span>
             </div>
+
+            {showTokenBox && (
+              <div className="space-y-2.5 rounded-xl border border-[#302D55] bg-[#100F26] p-4">
+                <label
+                  htmlFor="ig-token"
+                  className="block text-xs font-medium text-[#A5A4C4]"
+                >
+                  Meta Graph API Access Token (Creator / Business account only)
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="ig-token"
+                    type="password"
+                    value={manualAccessToken}
+                    onChange={(e) => setManualAccessToken(e.target.value)}
+                    placeholder="Paste EAAB... or IGAA... Graph API token"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => handleFetchByLink()}
+                    disabled={fetching || !manualAccessToken.trim() || !parsedShortcode}
+                    className="shrink-0"
+                  >
+                    {fetching ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    Fetch with Token
+                  </Button>
+                </div>
+                <p className="text-[11px] text-[#A5A4C4]">
+                  Supports both Facebook Login (linked Page) and Instagram Login Graph API tokens for posts owned by your connected Professional account.
+                </p>
+              </div>
+            )}
 
             {showPasteBox && (
               <div className="space-y-2.5 rounded-xl border border-[#302D55] bg-[#100F26] p-4">
