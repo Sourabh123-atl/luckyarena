@@ -188,7 +188,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(139,92,246,0.16),transparent_55%)]"
           />
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="overflow-hidden rounded-3xl border border-[#302D55] bg-gradient-to-br from-[#171632] via-[#1D1B3B] to-[#171632] p-5 shadow-[0_24px_70px_-24px_rgba(99,102,241,0.5)] sm:p-8 lg:p-10">
+            <div className="overflow-hidden rounded-3xl border border-[#302D55] bg-[#171632] p-5 sm:p-8 lg:p-10">
               <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
                 {/* Left Column: Text & CTAs */}
                 <motion.div
@@ -198,28 +198,26 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   className="min-w-0 lg:col-span-6"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="primary">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#A78BFA] uppercase">
                       <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                      Premium Gaming &amp; Giveaway Arena
-                    </Badge>
+                      Esports &amp; Creator Giveaways
+                    </span>
                     {(user?.role === "admin" || user?.role === "organizer") && (
                       <Link
                         href="/admin#assets"
-                        className="inline-flex items-center gap-1 rounded-full border border-[#302D55] bg-[#100F26] px-2.5 py-0.5 text-[11px] font-medium text-[#A78BFA] hover:border-[#6366F1]"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#302D55] bg-[#100F26] px-2.5 py-0.5 text-[11px] font-medium text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
                       >
                         <ImageIcon className="h-3 w-3" aria-hidden="true" />
-                        Customize Artwork
+                        Edit Hero
                       </Link>
                     )}
                   </div>
 
-                  <h1 className="font-display mt-5 text-[clamp(1.85rem,1.1rem+3.2vw,3.5rem)] font-bold tracking-tight leading-[1.08] text-[#F5F5FF]">
+                  <h1 className="font-display mt-4 text-[clamp(1.85rem,1.1rem+3.2vw,3.4rem)] font-bold tracking-tight leading-[1.08] text-[#F5F5FF]">
                     {siteAssets.heroHeadline.includes("YOUR ARENA.") ? (
                       <>
                         YOUR LUCK.{" "}
-                        <span className="bg-gradient-to-r from-[#A78BFA] to-[#6366F1] bg-clip-text text-transparent">
-                          YOUR ARENA.
-                        </span>{" "}
+                        <span className="text-[#A78BFA]">YOUR ARENA.</span>{" "}
                         YOUR MOMENT.
                       </>
                     ) : (
@@ -234,7 +232,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <Link
                       href="/tournaments"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-6 text-sm font-semibold text-[#F5F5FF] shadow-[0_10px_28px_-8px_rgba(99,102,241,0.85)] transition-all hover:from-[#5558E6] hover:to-[#7C4DFF]"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:bg-[#5558E6]"
                     >
                       <Trophy className="h-4 w-4" aria-hidden="true" />
                       Explore Tournaments
@@ -242,7 +240,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     </Link>
                     <Link
                       href="/giveaways/youtube"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#302D55] bg-[#100F26] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:border-[#8B5CF6] hover:bg-[#26234A]"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#302D55] bg-[#1D1B3B] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:border-[#6366F1] hover:bg-[#26234A]"
                     >
                       <Sparkles className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />
                       Start a Giveaway
@@ -390,20 +388,15 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
         {/* 3. RANDOM COMMENT PICKER (BOXED SECTION ON HOMEPAGE) */}
         <section className="border-b border-[#302D55] py-14 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="rounded-3xl border border-[#302D55] bg-gradient-to-b from-[#171632] to-[#100F26] p-5 shadow-[0_20px_50px_-24px_rgba(99,102,241,0.4)] sm:p-8">
+            <div className="rounded-3xl border border-[#302D55] bg-[#171632] p-5 sm:p-8">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <Badge variant="primary">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    Cryptographic Giveaway Engine
-                  </Badge>
-                  <h2 className="font-display mt-3 text-2xl font-bold text-[#F5F5FF] sm:text-3xl">
+                  <h2 className="font-display text-2xl font-bold text-[#F5F5FF] sm:text-3xl">
                     RANDOM COMMENT PICKER
                   </h2>
-                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#A5A4C4] sm:text-sm">
-                    Select a social platform or paste entries manually. Every draw
-                    generates a SHA-256 participant pool snapshot and a shareable
-                    winner reveal page.
+                  <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#A5A4C4] sm:text-sm">
+                    Pick a verified random winner from social post comments or
+                    manual lists with duplicate filtering and shareable results.
                   </p>
                 </div>
                 <Link
@@ -411,7 +404,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-[#302D55] bg-[#1D1B3B] px-4 text-xs font-semibold text-[#F5F5FF] hover:border-[#6366F1]"
                 >
                   <Award className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />
-                  View Winner History
+                  Winner History
                 </Link>
               </div>
 
@@ -420,7 +413,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   <Link
                     key={p.id}
                     href={p.href}
-                    className={`group flex flex-col justify-between rounded-2xl border bg-gradient-to-b p-4 transition-all duration-200 hover:-translate-y-0.5 ${p.accent}`}
+                    className="group flex flex-col justify-between rounded-2xl border border-[#302D55] bg-[#1D1B3B] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6366F1] hover:bg-[#26234A]"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -429,7 +422,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                         >
                           {p.icon}
                         </span>
-                        <span className="rounded-full border border-[#302D55] bg-[#100F26]/80 px-2 py-0.5 text-[10px] font-medium text-[#A5A4C4]">
+                        <span className="text-[10px] font-medium text-[#A5A4C4]">
                           {p.badge}
                         </span>
                       </div>
@@ -440,8 +433,8 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                         {p.description}
                       </p>
                     </div>
-                    <span className="mt-4 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-3 text-xs font-semibold text-[#F5F5FF] transition-all group-hover:from-[#5558E6] group-hover:to-[#7C4DFF]">
-                      Start Picker
+                    <span className="mt-4 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#6366F1] px-3 text-xs font-semibold text-[#F5F5FF] transition-colors group-hover:bg-[#5558E6]">
+                      Open Picker
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </Link>

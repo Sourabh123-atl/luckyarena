@@ -3,7 +3,6 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
-  Filter,
   Loader2,
   Search,
   Sparkles,
@@ -20,6 +19,7 @@ import {
   EmptyState,
   Input,
   Textarea,
+  ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { useToast } from "@/components/ui/toast";
@@ -339,15 +339,15 @@ export default function YouTubeGiveawayPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
-              <YoutubeIcon className="h-5 w-5 text-[#A78BFA]" />
-              1. Source Video &amp; Giveaway Details
+            <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#F5F5FF]">
+              <YoutubeIcon className="h-4.5 w-4.5 text-red-400" />
+              Video Link &amp; Details
             </h2>
             {parsedVideoId ? (
-              <Badge variant="success">Video ID: {parsedVideoId}</Badge>
-            ) : (
-              <Badge variant="danger">Invalid Video URL</Badge>
-            )}
+              <Badge variant="neutral">ID: {parsedVideoId}</Badge>
+            ) : videoUrl.trim() ? (
+              <Badge variant="danger">Invalid URL</Badge>
+            ) : null}
           </div>
 
           <div className="mt-4 space-y-4">
@@ -472,12 +472,11 @@ export default function YouTubeGiveawayPage() {
           </div>
         </Card>
 
-        {/* Step 2: Eligibility Filters & Draw Controls */}
+        {/* Filter Rules & Draw Controls */}
         <Card className="flex flex-col justify-between p-6">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
-              <Filter className="h-5 w-5 text-[#A78BFA]" aria-hidden="true" />
-              2. Filters &amp; RNG Rules
+            <h2 className="font-display text-base font-semibold text-[#F5F5FF]">
+              Filter Rules
             </h2>
 
             <div className="mt-4 space-y-4">
@@ -486,13 +485,13 @@ export default function YouTubeGiveawayPage() {
                   htmlFor="yt-keyword"
                   className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
                 >
-                  Required Keyword / Hashtag (Optional)
+                  Required Keyword (Optional)
                 </label>
                 <Input
                   id="yt-keyword"
                   value={requiredKeyword}
                   onChange={(e) => setRequiredKeyword(e.target.value)}
-                  placeholder="#LUCKYARENA"
+                  placeholder="Leave blank for all comments"
                 />
               </div>
 
@@ -513,25 +512,21 @@ export default function YouTubeGiveawayPage() {
                 />
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs">
-                <span>Remove Duplicate Users</span>
-                <input
-                  type="checkbox"
-                  checked={deduplicateUsers}
-                  onChange={(e) => setDeduplicateUsers(e.target.checked)}
-                  className="accent-[#A78BFA]"
-                />
-              </label>
+              <ToggleSwitch
+                id="yt-dedupe"
+                label="Unique users only"
+                description="Count one entry per channel"
+                checked={deduplicateUsers}
+                onChange={setDeduplicateUsers}
+              />
 
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs">
-                <span>Exclude Previous Winners</span>
-                <input
-                  type="checkbox"
-                  checked={excludePreviousWinners}
-                  onChange={(e) => setExcludePreviousWinners(e.target.checked)}
-                  className="accent-[#A78BFA]"
-                />
-              </label>
+              <ToggleSwitch
+                id="yt-exclude"
+                label="Exclude past winners"
+                description="Skip users who won earlier"
+                checked={excludePreviousWinners}
+                onChange={setExcludePreviousWinners}
+              />
             </div>
           </div>
 

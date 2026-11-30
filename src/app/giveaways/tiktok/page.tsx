@@ -5,12 +5,11 @@ import { Loader2, Sparkles, Upload } from "lucide-react";
 import { TikTokIcon } from "@/components/ui/brand-icons";
 import { AppShell } from "@/components/layout/AppShell";
 import {
-  Badge,
   Button,
   Card,
-  ConfigNoticeBanner,
   Input,
   Textarea,
+  ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { useToast } from "@/components/ui/toast";
@@ -101,27 +100,27 @@ export default function TikTokGiveawayPage() {
   return (
     <AppShell
       title="TikTok Comment Picker"
-      subtitle="Import TikTok comment exports or paste entries for cryptographically verified server-side draws"
+      subtitle="Import TikTok comment exports or paste entries to pick verified winners"
     >
-      <ConfigNoticeBanner
-        title="Official TikTok Comment API Not Configured"
-        message="Direct TikTok Comment API access requires approved TikTok Research/Creator OAuth scopes. LuckyArena never scrapes accounts—use CSV export or paste participant comments below to run a genuine SHA-256 verified draw."
-      />
-
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4 p-6 lg:col-span-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300">
-              <TikTokIcon className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
-                TikTok Giveaway Setup
-              </h2>
-              <p className="text-xs text-[#A5A4C4]">
-                CSV / Manual import with duplicate removal &amp; keyword filtering
-              </p>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300">
+                <TikTokIcon className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
+                  TikTok Giveaway Setup
+                </h2>
+                <p className="text-xs text-[#A5A4C4]">
+                  CSV / manual import with duplicate removal &amp; keyword filtering
+                </p>
+              </div>
             </div>
+            <span className="rounded-md border border-[#302D55] bg-[#100F26] px-2.5 py-1 text-[11px] font-medium text-[#A5A4C4]">
+              CSV / Manual Mode
+            </span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -195,47 +194,47 @@ export default function TikTokGiveawayPage() {
               onChange={(e) => setRawEntries(e.target.value)}
             />
           </div>
+            <p className="text-[11px] text-[#A5A4C4]">
+              Live TikTok comment sync activates once TikTok Creator/Research API scopes are connected. Until then, upload a CSV export or paste comments below.
+            </p>
         </Card>
 
-        <Card className="space-y-4 p-6">
-          <div className="flex items-center justify-between">
+        <Card className="flex flex-col justify-between space-y-4 p-6">
+          <div className="space-y-4">
             <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
-              Draw Rules
+              Filter Rules
             </h2>
-            <Badge variant="primary">crypto.randomInt</Badge>
-          </div>
-          <div>
-            <label htmlFor="tt-winners" className="mb-1 block text-xs text-[#A5A4C4]">
-              Number of Winners
-            </label>
-            <Input
-              id="tt-winners"
-              type="number"
-              min={1}
-              max={25}
-              value={winnerCount}
-              onChange={(e) => setWinnerCount(Number(e.target.value) || 1)}
-            />
-          </div>
-          <label className="flex items-center gap-2.5 text-xs text-[#F5F5FF]">
-            <input
-              type="checkbox"
+            <div>
+              <label htmlFor="tt-winners" className="mb-1 block text-xs text-[#A5A4C4]">
+                Number of Winners
+              </label>
+              <Input
+                id="tt-winners"
+                type="number"
+                min={1}
+                max={25}
+                value={winnerCount}
+                onChange={(e) => setWinnerCount(Number(e.target.value) || 1)}
+              />
+            </div>
+            <ToggleSwitch
+              id="tt-dedup"
               checked={deduplicateUsers}
-              onChange={(e) => setDeduplicateUsers(e.target.checked)}
-              className="accent-[#6366F1]"
+              onChange={setDeduplicateUsers}
+              label="Unique users only"
+              description="One entry per TikTok handle"
             />
-            Deduplicate repeated usernames
-          </label>
-          <Button onClick={handleDraw} disabled={drawing} className="w-full">
+          </div>
+          <Button onClick={handleDraw} disabled={drawing} size="lg" className="w-full">
             {drawing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Drawing Winner...
+                Picking Winner...
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Draw Random Winner
+                Pick Winner
               </>
             )}
           </Button>

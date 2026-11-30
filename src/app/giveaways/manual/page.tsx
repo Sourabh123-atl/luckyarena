@@ -1,9 +1,9 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Loader2, Sparkles, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, Card, Input, Textarea } from "@/components/ui/primitives";
+import { Button, Card, Input, Textarea, ToggleSwitch } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { useToast } from "@/components/ui/toast";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -159,15 +159,13 @@ export default function ManualGiveawayPage() {
                 onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
               />
             </div>
-            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs">
-              <span>Remove Duplicate Entries</span>
-              <input
-                type="checkbox"
-                checked={deduplicateUsers}
-                onChange={(e) => setDeduplicateUsers(e.target.checked)}
-                className="accent-[#A78BFA]"
-              />
-            </label>
+            <ToggleSwitch
+              id="man-dedup"
+              checked={deduplicateUsers}
+              onChange={setDeduplicateUsers}
+              label="Unique entries only"
+              description="Count each participant once"
+            />
           </div>
           <Button onClick={handleDraw} disabled={drawing} size="lg" className="mt-6 w-full">
             {drawing ? (

@@ -17,13 +17,13 @@ export function Button({
 }: ButtonProps) {
   const variants = {
     primary:
-      "bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[#F5F5FF] hover:from-[#5558E6] hover:to-[#7C4DFF] font-semibold shadow-[0_8px_22px_-8px_rgba(99,102,241,0.75)]",
+      "bg-[#6366F1] text-[#F5F5FF] hover:bg-[#5558E6] active:scale-[0.99] font-semibold shadow-sm",
     gold:
-      "bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[#F5F5FF] hover:from-[#5558E6] hover:to-[#7C4DFF] font-semibold shadow-[0_8px_22px_-8px_rgba(99,102,241,0.75)]",
+      "bg-[#6366F1] text-[#F5F5FF] hover:bg-[#5558E6] active:scale-[0.99] font-semibold shadow-sm",
     secondary:
-      "bg-[#26234A] text-[#F5F5FF] border border-[#302D55] hover:border-[#A78BFA]/60 hover:bg-[#2F2B5A] font-medium",
+      "bg-[#26234A] text-[#F5F5FF] border border-[#302D55] hover:border-[#6366F1]/70 hover:bg-[#2F2B5A] font-medium",
     outline:
-      "border border-[#302D55] bg-[#171632] text-[#F5F5FF] hover:border-[#8B5CF6]/70 hover:bg-[#26234A] hover:text-[#A78BFA]",
+      "border border-[#302D55] bg-[#171632] text-[#F5F5FF] hover:border-[#6366F1]/70 hover:bg-[#26234A]",
     ghost:
       "bg-transparent text-[#A5A4C4] hover:bg-[#26234A] hover:text-[#F5F5FF]",
     danger:
@@ -140,6 +140,53 @@ export function Select({
     >
       {children}
     </select>
+  );
+}
+
+export function ToggleSwitch({
+  id,
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#302D55] bg-[#100F26] px-3.5 py-2.5">
+      <label htmlFor={id} className="cursor-pointer select-none">
+        <span className="block text-xs font-medium text-[#F5F5FF]">{label}</span>
+        {description && (
+          <span className="mt-0.5 block text-[11px] text-[#A5A4C4]">
+            {description}
+          </span>
+        )}
+      </label>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200",
+          checked
+            ? "border-[#6366F1] bg-[#6366F1]"
+            : "border-[#302D55] bg-[#1D1B3B]"
+        )}
+      >
+        <span
+          className={cn(
+            "pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-[#F5F5FF] transition-transform duration-200",
+            checked ? "translate-x-4.5" : "translate-x-0.5"
+          )}
+        />
+      </button>
+    </div>
   );
 }
 

@@ -254,7 +254,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/profile"
-                className="inline-flex h-9 max-w-[92px] items-center rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-2.5 text-xs font-semibold text-[#F5F5FF] shadow-[0_6px_18px_-6px_rgba(99,102,241,0.75)] hover:from-[#5558E6] hover:to-[#7C4DFF] xl:max-w-[120px] xl:px-3 2xl:h-10 2xl:max-w-[150px] 2xl:px-4 2xl:text-sm"
+                className="inline-flex h-9 max-w-[92px] items-center rounded-xl bg-[#6366F1] px-2.5 text-xs font-semibold text-[#F5F5FF] hover:bg-[#5558E6] xl:max-w-[120px] xl:px-3 2xl:h-10 2xl:max-w-[150px] 2xl:px-4 2xl:text-sm"
               >
                 <span className="truncate">@{user.username}</span>
               </Link>
@@ -263,13 +263,13 @@ export function Navbar() {
             <>
               <Link
                 href="/login"
-                className="inline-flex h-9 items-center rounded-xl border border-[#302D55] bg-[#171632] px-3 text-xs font-medium text-[#F5F5FF] transition-colors hover:border-[#8B5CF6] hover:bg-[#26234A] xl:px-3.5 2xl:h-10 2xl:px-4 2xl:text-sm"
+                className="inline-flex h-9 items-center rounded-xl border border-[#302D55] bg-[#171632] px-3 text-xs font-medium text-[#F5F5FF] transition-colors hover:border-[#6366F1] hover:bg-[#26234A] xl:px-3.5 2xl:h-10 2xl:px-4 2xl:text-sm"
               >
                 Login
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-9 items-center rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-3 text-xs font-semibold text-[#F5F5FF] shadow-[0_8px_22px_-8px_rgba(99,102,241,0.8)] transition-all hover:from-[#5558E6] hover:to-[#7C4DFF] xl:px-3.5 2xl:h-10 2xl:px-4 2xl:text-sm"
+                className="inline-flex h-9 items-center rounded-xl bg-[#6366F1] px-3 text-xs font-semibold text-[#F5F5FF] transition-colors hover:bg-[#5558E6] xl:px-3.5 2xl:h-10 2xl:px-4 2xl:text-sm"
               >
                 Sign Up
               </Link>

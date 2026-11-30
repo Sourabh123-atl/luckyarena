@@ -5,12 +5,11 @@ import { Loader2, Sparkles, Upload } from "lucide-react";
 import { FacebookIcon } from "@/components/ui/brand-icons";
 import { AppShell } from "@/components/layout/AppShell";
 import {
-  Badge,
   Button,
   Card,
-  ConfigNoticeBanner,
   Input,
   Textarea,
+  ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { useToast } from "@/components/ui/toast";
@@ -101,27 +100,27 @@ export default function FacebookGiveawayPage() {
   return (
     <AppShell
       title="Facebook Page Comment Picker"
-      subtitle="Official Meta Pages permission workflow with instant CSV & manual entry support"
+      subtitle="Upload Facebook Page comment exports or paste entries to pick verified winners"
     >
-      <ConfigNoticeBanner
-        title="Facebook Pages Graph API Requires Approved App Review"
-        message="Where officially supported, Meta Graph API only allows fetching comments from Pages you administer with pages_read_engagement permission. For immediate draws without scraping, upload your Page comment export CSV or paste entries below."
-      />
-
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4 p-6 lg:col-span-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-500/40 bg-blue-500/15 text-blue-400">
-              <FacebookIcon className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
-                Facebook Page Giveaway Setup
-              </h2>
-              <p className="text-xs text-[#A5A4C4]">
-                Unbiased server-side draw with cryptographic snapshot hashing
-              </p>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-500/40 bg-blue-500/15 text-blue-400">
+                <FacebookIcon className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
+                  Facebook Page Giveaway Setup
+                </h2>
+                <p className="text-xs text-[#A5A4C4]">
+                  Official Meta Pages export &amp; manual entry picker
+                </p>
+              </div>
             </div>
+            <span className="rounded-md border border-[#302D55] bg-[#100F26] px-2.5 py-1 text-[11px] font-medium text-[#A5A4C4]">
+              CSV / Manual Mode
+            </span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -195,47 +194,47 @@ export default function FacebookGiveawayPage() {
               onChange={(e) => setRawEntries(e.target.value)}
             />
           </div>
+            <p className="text-[11px] text-[#A5A4C4]">
+              Direct Page post sync requires Meta Graph API <code className="text-[#F5F5FF]">pages_read_engagement</code> review. You can upload a CSV export or paste comments below anytime.
+            </p>
         </Card>
 
-        <Card className="space-y-4 p-6">
-          <div className="flex items-center justify-between">
+        <Card className="flex flex-col justify-between space-y-4 p-6">
+          <div className="space-y-4">
             <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
-              Draw Settings
+              Filter Rules
             </h2>
-            <Badge variant="primary">crypto.randomInt</Badge>
-          </div>
-          <div>
-            <label htmlFor="fb-winners" className="mb-1 block text-xs text-[#A5A4C4]">
-              Number of Winners
-            </label>
-            <Input
-              id="fb-winners"
-              type="number"
-              min={1}
-              max={25}
-              value={winnerCount}
-              onChange={(e) => setWinnerCount(Number(e.target.value) || 1)}
-            />
-          </div>
-          <label className="flex items-center gap-2.5 text-xs text-[#F5F5FF]">
-            <input
-              type="checkbox"
+            <div>
+              <label htmlFor="fb-winners" className="mb-1 block text-xs text-[#A5A4C4]">
+                Number of Winners
+              </label>
+              <Input
+                id="fb-winners"
+                type="number"
+                min={1}
+                max={25}
+                value={winnerCount}
+                onChange={(e) => setWinnerCount(Number(e.target.value) || 1)}
+              />
+            </div>
+            <ToggleSwitch
+              id="fb-dedup"
               checked={deduplicateUsers}
-              onChange={(e) => setDeduplicateUsers(e.target.checked)}
-              className="accent-[#6366F1]"
+              onChange={setDeduplicateUsers}
+              label="Unique users only"
+              description="One entry per participant"
             />
-            Deduplicate repeated participants
-          </label>
-          <Button onClick={handleDraw} disabled={drawing} className="w-full">
+          </div>
+          <Button onClick={handleDraw} disabled={drawing} size="lg" className="w-full">
             {drawing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Drawing Winner...
+                Picking Winner...
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Draw Random Winner
+                Pick Winner
               </>
             )}
           </Button>
