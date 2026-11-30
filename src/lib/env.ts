@@ -20,7 +20,8 @@ export function getIntegrationStatus(): IntegrationStatus {
     ),
     youtube: Boolean(process.env.YOUTUBE_API_KEY),
     metaInstagram: Boolean(
-      process.env.META_APP_ID && process.env.META_APP_SECRET
+      (process.env.META_APP_ID && process.env.META_APP_SECRET) ||
+        (process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET)
     ),
     clashOfClans: Boolean(process.env.COC_API_TOKEN),
     appUrl: resolvedAppUrl,

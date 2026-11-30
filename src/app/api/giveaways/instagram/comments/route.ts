@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getIntegrationStatus } from "@/lib/env";
 import { extractInstagramShortcode } from "@/lib/utils";
-import { IG_TOKEN_COOKIE } from "@/app/api/auth/instagram/callback/route";
+import {
+  IG_HOST_COOKIE,
+  IG_TOKEN_COOKIE,
+} from "@/app/api/auth/instagram/callback/route";
 
 export async function GET() {
   const status = getIntegrationStatus();
@@ -14,23 +17,39 @@ export async function GET() {
       configured: false,
       connected: false,
       message:
-        "META_APP_ID and META_APP_SECRET are not configured on this server. Add Meta OAuth credentials for Instagram Professional accounts to fetch live comments from a post link, or test using the Sample Dataset / Quick Paste option.",
+        "Add META_APP_ID + META_APP_SECRET (or INSTAGRAM_APP_ID + INSTAGRAM_APP_SECRET) on this server to enable 1-click Connect Account OAuth, or use a Meta Access Token / Paste Comments below.",
     });
   }
 
   const redirectUri =
     process.env.META_REDIRECT_URI ||
     `${status.appUrl}/api/auth/instagram/callback`;
-  const authUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(
-    process.env.META_APP_ID!
-  )}&redirect_uri=${encodeURIComponent(
-    redirectUri
-  )}&scope=instagram_basic,instagram_manage_comments,pages_show_list&response_type=code`;
+
+  const fbAuthUrl =
+    process.env.META_APP_ID && process.env.META_APP_SECRET
+      ? `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(
+          process.env.META_APP_ID
+        )}&redirect_uri=${encodeURIComponent(
+          redirectUri
+        )}&scope=instagram_basic,instagram_manage_comments,pages_show_list&response_type=code`
+      : null;
+
+  const igAppId = process.env.INSTAGRAM_APP_ID;
+  const igLoginUrl =
+    igAppId && process.env.INSTAGRAM_APP_SECRET
+      ? `https://www.instagram.com/oauth/authorize?client_id=${encodeURIComponent(
+          igAppId
+        )}&redirect_uri=${encodeURIComponent(
+          redirectUri
+        )}&scope=instagram_business_basic,instagram_business_manage_comments&response_type=code&state=ig_login`
+      : null;
 
   return NextResponse.json({
     configured: true,
     connected: hasToken,
-    oauthUrl: authUrl,
+    oauthUrl: igLoginUrl || fbAuthUrl,
+    fbAuthUrl,
+    igLoginUrl,
   });
 }
 
@@ -89,10 +108,6 @@ export async function POST(request: Request) {
     const body = await request.json();
     const rawUrl = String(body?.url || "").trim();
     const directMediaId = String(body?.mediaId || "").trim();
-    const preferredGraphBase =
-      body?.graphHost === "instagram"
-        ? "https://graph.instagram.com/v21.0"
-        : "https://graph.facebook.com/v21.0";
     const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 3)), 5);
     const initialAfter = body?.after ? String(body.after) : undefined;
 
@@ -112,14 +127,15 @@ export async function POST(request: Request) {
       String(body?.accessToken || "").trim() ||
       cookieStore.get(IG_TOKEN_COOKIE)?.value ||
       "";
+    const status = getIntegrationStatus();
 
     if (!accessToken) {
-      if (!process.env.META_APP_ID || !process.env.META_APP_SECRET) {
+      if (!status.metaInstagram) {
         return NextResponse.json({
           configured: false,
           shortcode,
           message:
-            "META_APP_ID and META_APP_SECRET are not configured on this server. Add Meta OAuth credentials, paste a Meta Graph API Access Token for your Professional account, or paste comments below.",
+            "Instagram OAuth credentials are not configured on this server. Add INSTAGRAM_APP_ID + INSTAGRAM_APP_SECRET (or META_APP_ID + META_APP_SECRET), paste a Meta Graph API Access Token, or paste comments below.",
         });
       }
 
@@ -128,7 +144,7 @@ export async function POST(request: Request) {
         needsOAuth: true,
         shortcode,
         message:
-          "Connect your Instagram Professional (Creator/Business) account via Meta OAuth or paste a Meta Access Token to pull live comments from this link.",
+          "Connect your Instagram Professional (Creator/Business) account via OAuth or paste an Access Token to pull live comments from this link.",
       });
     }
 
@@ -136,9 +152,16 @@ export async function POST(request: Request) {
     let postCaption: string | undefined;
     let postPermalink: string | undefined;
     let igUsername: string | undefined;
-    let graphBase = preferredGraphBase;
+    const cookieHost = cookieStore.get(IG_HOST_COOKIE)?.value;
     let graphHost: "facebook" | "instagram" =
-      body?.graphHost === "instagram" ? "instagram" : "facebook";
+      body?.graphHost === "instagram" ||
+      (!body?.graphHost && cookieHost === "instagram")
+        ? "instagram"
+        : "facebook";
+    let graphBase =
+      graphHost === "instagram"
+        ? "https://graph.instagram.com/v21.0"
+        : "https://graph.facebook.com/v21.0";
 
     // Resolve Instagram post/reel link shortcode via Facebook Graph API or Instagram Login API
     if (!resolvedMediaId && shortcode) {
