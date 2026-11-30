@@ -11,6 +11,7 @@ import {
   Gamepad2,
   GitBranch,
   History,
+  Home,
   LayoutDashboard,
   ListOrdered,
   Menu,
@@ -19,13 +20,19 @@ import {
   Shield,
   ShieldCheck,
   Sparkles,
+  Sprout,
   Swords,
   Trophy,
   UserCheck,
   Users,
   X,
 } from "lucide-react";
-import { InstagramIcon, YoutubeIcon } from "@/components/ui/brand-icons";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  TikTokIcon,
+  YoutubeIcon,
+} from "@/components/ui/brand-icons";
 import { BrandLogo } from "./BrandLogo";
 import { useAuth } from "@/components/auth/auth-context";
 import { cn } from "@/lib/utils";
@@ -45,6 +52,11 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Overview",
     items: [
       {
+        href: "/",
+        label: "Home",
+        icon: <Home className="h-4 w-4" />,
+      },
+      {
         href: "/dashboard",
         label: "Dashboard",
         icon: <LayoutDashboard className="h-4 w-4" />,
@@ -52,7 +64,7 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Giveaways",
+    label: "Comment Pickers",
     items: [
       {
         href: "/giveaways/youtube",
@@ -65,8 +77,18 @@ const NAV_GROUPS: NavGroup[] = [
         icon: <InstagramIcon className="h-4 w-4" />,
       },
       {
+        href: "/giveaways/tiktok",
+        label: "TikTok Picker",
+        icon: <TikTokIcon className="h-4 w-4" />,
+      },
+      {
+        href: "/giveaways/facebook",
+        label: "Facebook Picker",
+        icon: <FacebookIcon className="h-4 w-4" />,
+      },
+      {
         href: "/giveaways/manual",
-        label: "Manual Giveaway",
+        label: "Manual Entry Picker",
         icon: <Sparkles className="h-4 w-4" />,
       },
       {
@@ -77,58 +99,48 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Clash of Clans (Flagship)",
+    label: "Dedicated Game Arenas",
     items: [
       {
         href: "/coc",
-        label: "CoC Hub & Overview",
+        label: "Clash of Clans",
         icon: <Shield className="h-4 w-4" />,
         badge: "Flagship",
       },
       {
-        href: "/coc?tab=cvc",
-        label: "Clan vs Clan Wars",
+        href: "/games/brawl-stars",
+        label: "Brawl Stars",
         icon: <Swords className="h-4 w-4" />,
       },
       {
-        href: "/coc?tab=1v1",
-        label: "Individual 1v1",
-        icon: <UserCheck className="h-4 w-4" />,
+        href: "/games/hay-day",
+        label: "Hay Day",
+        icon: <Sprout className="h-4 w-4" />,
       },
       {
-        href: "/coc?tab=clans",
-        label: "Clan Directory",
-        icon: <Users className="h-4 w-4" />,
-      },
-      {
-        href: "/coc?tab=players",
-        label: "Player Directory",
-        icon: <Award className="h-4 w-4" />,
-      },
-      {
-        href: "/coc?tab=rankings",
-        label: "Rankings & Hall of Fame",
+        href: "/games/clash-royale",
+        label: "Clash Royale",
         icon: <Crown className="h-4 w-4" />,
+      },
+      {
+        href: "/games",
+        label: "All Games Directory",
+        icon: <Gamepad2 className="h-4 w-4" />,
       },
     ],
   },
   {
-    label: "Multi-Game Esports",
+    label: "Tournaments & Community",
     items: [
       {
         href: "/tournaments",
         label: "Explore Tournaments",
-        icon: <Gamepad2 className="h-4 w-4" />,
+        icon: <Trophy className="h-4 w-4" />,
       },
       {
         href: "/tournaments/create",
         label: "Create Tournament",
         icon: <PlusCircle className="h-4 w-4" />,
-      },
-      {
-        href: "/teams",
-        label: "My Teams",
-        icon: <Users className="h-4 w-4" />,
       },
       {
         href: "/brackets",
@@ -138,7 +150,17 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/leaderboard",
         label: "Leaderboard",
-        icon: <Trophy className="h-4 w-4" />,
+        icon: <Award className="h-4 w-4" />,
+      },
+      {
+        href: "/community",
+        label: "Community & Teams",
+        icon: <Users className="h-4 w-4" />,
+      },
+      {
+        href: "/teams",
+        label: "My Squads",
+        icon: <UserCheck className="h-4 w-4" />,
       },
     ],
   },
@@ -163,7 +185,7 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Platform",
+    label: "Platform & Admin",
     items: [
       {
         href: "/plans",
@@ -172,7 +194,7 @@ const NAV_GROUPS: NavGroup[] = [
       },
       {
         href: "/admin",
-        label: "Admin Panel",
+        label: "Admin & Assets Panel",
         icon: <ShieldCheck className="h-4 w-4" />,
       },
       {
@@ -197,17 +219,20 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const [openAtPath, setOpenAtPath] = React.useState<string | null>(null);
+  const sidebarOpen = openAtPath === pathname;
+  const setSidebarOpen = (open: boolean) =>
+    setOpenAtPath(open ? pathname : null);
 
   const navContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between border-b border-[#303030] px-5">
+    <div className="flex h-full flex-col bg-[#171632]">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#302D55] px-5">
         <BrandLogo />
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
           aria-label="Close sidebar"
-          className="rounded p-1 text-[#929292] hover:text-[#F5F0E8] lg:hidden"
+          className="rounded-lg p-1.5 text-[#A5A4C4] hover:bg-[#26234A] hover:text-[#F5F5FF] lg:hidden"
         >
           <X className="h-5 w-5" />
         </button>
@@ -219,42 +244,38 @@ export function AppShell({
       >
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 text-[10px] font-semibold tracking-[0.18em] text-[#929292] uppercase">
+            <p className="px-3 text-[10px] font-semibold tracking-[0.18em] text-[#A5A4C4] uppercase">
               {group.label}
             </p>
             <ul className="mt-2 space-y-1">
               {group.items.map((item) => {
-                const baseHref = item.href.split("?")[0];
-                const isActive =
-                  item.href === pathname ||
-                  (baseHref !== "/coc" &&
-                    pathname === baseHref &&
-                    !item.href.includes("?"));
+                const isActive = item.href === pathname;
                 return (
                   <li key={item.href}>
                     <Link
                       href={item.href}
                       onClick={() => setSidebarOpen(false)}
                       className={cn(
-                        "flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors",
+                        "flex items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors",
                         isActive
-                          ? "border border-[#D4AF72]/40 bg-[#D4AF72]/10 font-medium text-[#D4AF72]"
-                          : "border border-transparent text-[#F5F0E8]/80 hover:bg-[#191919] hover:text-[#F5F0E8]"
+                          ? "border border-[#6366F1]/50 bg-[#26234A] font-semibold text-[#F5F5FF]"
+                          : "border border-transparent text-[#A5A4C4] hover:bg-[#1D1B3B] hover:text-[#F5F5FF]"
                       )}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <span
                           className={cn(
-                            isActive ? "text-[#D4AF72]" : "text-[#929292]"
+                            "shrink-0",
+                            isActive ? "text-[#A78BFA]" : "text-[#A5A4C4]"
                           )}
                           aria-hidden="true"
                         >
                           {item.icon}
                         </span>
-                        <span>{item.label}</span>
+                        <span className="truncate">{item.label}</span>
                       </span>
                       {item.badge && (
-                        <span className="rounded-full border border-[#D4AF72]/40 bg-[#D4AF72]/10 px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#D4AF72] uppercase">
+                        <span className="shrink-0 rounded-full border border-[#8B5CF6]/50 bg-[#6366F1]/20 px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#A78BFA] uppercase">
                           {item.badge}
                         </span>
                       )}
@@ -267,22 +288,22 @@ export function AppShell({
         ))}
       </nav>
 
-      <div className="border-t border-[#303030] p-4">
-        <div className="rounded-lg border border-[#303030] bg-[#141414] p-3">
+      <div className="shrink-0 border-t border-[#302D55] p-4">
+        <div className="rounded-xl border border-[#302D55] bg-[#1D1B3B] p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[#F5F0E8]">
-                {user?.displayName || "Guest"}
+              <p className="truncate text-xs font-semibold text-[#F5F5FF]">
+                {user?.displayName || "Guest Player"}
               </p>
-              <p className="truncate text-[11px] text-[#929292]">
+              <p className="truncate text-[11px] text-[#A5A4C4]">
                 @{user?.username || "visitor"} · {user?.role || "guest"}
               </p>
             </div>
             <Link
               href={user ? "/profile" : "/login"}
-              className="rounded border border-[#303030] px-2.5 py-1 text-[11px] text-[#D4AF72] hover:border-[#D4AF72]"
+              className="shrink-0 rounded-lg border border-[#302D55] bg-[#171632] px-2.5 py-1.5 text-[11px] font-medium text-[#A78BFA] hover:border-[#6366F1]"
             >
-              {user ? "Profile" : "Sign In"}
+              {user ? "Profile" : "Login"}
             </Link>
           </div>
         </div>
@@ -291,21 +312,21 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#101010] text-[#F5F0E8]">
+    <div className="flex min-h-dvh bg-[#100F26] text-[#F5F5FF]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-68 shrink-0 border-r border-[#303030] bg-[#121212] lg:block">
-        <div className="sticky top-0 h-screen">{navContent}</div>
+      <aside className="hidden w-68 shrink-0 border-r border-[#302D55] bg-[#171632] lg:block">
+        <div className="sticky top-0 h-dvh">{navContent}</div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile / Tablet Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/75"
+            className="fixed inset-0 bg-[#100F26]/80 backdrop-blur-xs"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 border-r border-[#303030] bg-[#121212]">
+          <aside className="relative z-10 w-72 max-w-[85dvw] border-r border-[#302D55] bg-[#171632] shadow-2xl">
             {navContent}
           </aside>
         </div>
@@ -313,14 +334,14 @@ export function AppShell({
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-[#303030] bg-[#101010]/95 backdrop-blur-sm">
-          <div className="flex min-h-16 items-center justify-between gap-4 px-4 py-3 sm:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 border-b border-[#302D55] bg-[#100F26]/95 backdrop-blur-md">
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open navigation sidebar"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#303030] bg-[#191919] text-[#F5F0E8] lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#302D55] bg-[#1D1B3B] text-[#F5F5FF] lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
@@ -328,12 +349,12 @@ export function AppShell({
                 <h1
                   id="main-content"
                   tabIndex={-1}
-                  className="font-display truncate text-xl font-semibold tracking-tight text-[#F5F0E8] sm:text-2xl"
+                  className="font-display truncate text-lg font-bold tracking-tight text-[#F5F5FF] sm:text-2xl"
                 >
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="truncate text-xs text-[#929292] sm:text-sm">
+                  <p className="truncate text-xs text-[#A5A4C4] sm:text-sm">
                     {subtitle}
                   </p>
                 )}
@@ -341,12 +362,12 @@ export function AppShell({
             </div>
 
             {actions && (
-              <div className="flex shrink-0 items-center gap-2.5">{actions}</div>
+              <div className="flex flex-wrap items-center gap-2">{actions}</div>
             )}
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto max-w-6xl space-y-6">{children}</div>
         </main>
       </div>

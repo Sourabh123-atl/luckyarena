@@ -50,7 +50,7 @@ export async function GET() {
     const mediaRes = await fetch(
       `https://graph.facebook.com/v21.0/${encodeURIComponent(
         igAccount.id
-      )}/media?fields=id,caption,media_type,permalink,timestamp,comments_count&limit=12&access_token=${encodeURIComponent(
+      )}/media?fields=id,caption,media_type,permalink,shortcode,timestamp,comments_count&limit=25&access_token=${encodeURIComponent(
         token
       )}`,
       { cache: "no-store" }

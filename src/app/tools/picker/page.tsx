@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Dice5, Loader2 } from "lucide-react";
@@ -39,7 +39,7 @@ export default function RandomNamePickerPage() {
     >
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="space-y-4 p-6">
-          <label htmlFor="name-list" className="block text-xs text-[#929292]">
+          <label htmlFor="name-list" className="block text-xs text-[#A5A4C4]">
             Names (one per line)
           </label>
           <Textarea
@@ -50,7 +50,7 @@ export default function RandomNamePickerPage() {
           />
           <div className="flex items-end gap-3">
             <div className="w-32">
-              <label htmlFor="name-cnt" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="name-cnt" className="mb-1 block text-xs text-[#A5A4C4]">
                 Winners
               </label>
               <Input
@@ -74,21 +74,21 @@ export default function RandomNamePickerPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+          <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
             Selected Result
           </h2>
           <div className="mt-4 space-y-3">
             {winners.length === 0 ? (
-              <p className="text-sm text-[#929292]">
+              <p className="text-sm text-[#A5A4C4]">
                 Click Pick Names to run a cryptographic server-side selection.
               </p>
             ) : (
               winners.map((w, i) => (
                 <div
                   key={`${w}-${i}`}
-                  className="flex items-center justify-between rounded-lg border border-[#D4AF72]/40 bg-[#101010] px-4 py-3"
+                  className="flex items-center justify-between rounded-lg border border-[#A78BFA]/40 bg-[#100F26] px-4 py-3"
                 >
-                  <span className="font-display text-xl font-semibold text-[#F5F0E8]">
+                  <span className="font-display text-xl font-semibold text-[#F5F5FF]">
                     {w}
                   </span>
                   <Badge>#{i + 1}</Badge>

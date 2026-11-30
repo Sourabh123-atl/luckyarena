@@ -39,34 +39,34 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed right-3 bottom-3 left-3 z-50 flex flex-col gap-2 sm:left-auto sm:right-4 sm:bottom-4 sm:w-full sm:max-w-sm"
       >
         {items.map((item) => (
           <div
             key={item.id}
             role="status"
-            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-[#303030] bg-[#191919] p-4 shadow-2xl"
+            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-[#302D55] bg-[#1D1B3B] p-4 shadow-2xl"
           >
             {item.type === "success" && (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AF72]" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#A78BFA]" aria-hidden="true" />
             )}
             {item.type === "error" && (
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" aria-hidden="true" />
             )}
             {item.type === "info" && (
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AF72]" aria-hidden="true" />
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#6366F1]" aria-hidden="true" />
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-[#F5F0E8]">{item.title}</p>
+              <p className="text-sm font-medium text-[#F5F5FF]">{item.title}</p>
               {item.description && (
-                <p className="mt-1 text-xs text-[#929292]">{item.description}</p>
+                <p className="mt-1 text-xs text-[#A5A4C4]">{item.description}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => dismiss(item.id)}
               aria-label="Dismiss notification"
-              className="rounded p-1 text-[#929292] transition-colors hover:text-[#F5F0E8]"
+              className="rounded p-1 text-[#A5A4C4] transition-colors hover:text-[#F5F5FF]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

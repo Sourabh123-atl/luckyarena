@@ -28,6 +28,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
+import { getGameBanner } from "@/lib/games";
 import { formatShortDate } from "@/lib/utils";
 import type {
   CocChampion,
@@ -36,6 +37,7 @@ import type {
   CocPlayer,
   CocTournament,
   CocWarChallenge,
+  SiteAssets,
 } from "@/lib/types";
 
 type CocTab =
@@ -73,6 +75,7 @@ export function CocHubClient() {
   const [challenges, setChallenges] = React.useState<CocWarChallenge[]>([]);
   const [disputes, setDisputes] = React.useState<CocDispute[]>([]);
   const [champions, setChampions] = React.useState<CocChampion[]>([]);
+  const [siteAssets, setSiteAssets] = React.useState<SiteAssets | undefined>();
 
   // Lookup state
   const [lookupTag, setLookupTag] = React.useState("#2PP0J89R");
@@ -123,15 +126,18 @@ export function CocHubClient() {
   >({});
 
   const loadData = React.useCallback(() => {
-    fetch("/api/coc")
-      .then((r) => r.json())
-      .then((d) => {
+    Promise.all([
+      fetch("/api/coc").then((r) => r.json()),
+      fetch("/api/assets").then((r) => r.json()).catch(() => null),
+    ])
+      .then(([d, a]) => {
         setClans(d.clans || []);
         setPlayers(d.players || []);
         setTournaments(d.tournaments || []);
         setChallenges(d.challenges || []);
         setDisputes(d.disputes || []);
         setChampions(d.champions || []);
+        if (a?.siteAssets) setSiteAssets(a.siteAssets);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -436,7 +442,7 @@ export function CocHubClient() {
   const renderTournamentList = (list: CocTournament[]) => (
     <div className="space-y-6">
       <Card className="p-5">
-        <p className="text-xs font-semibold text-[#D4AF72]">
+        <p className="text-xs font-semibold text-[#A78BFA]">
           Quick Tournament Registration
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -457,7 +463,7 @@ export function CocHubClient() {
 
       {list.map((tour) => (
         <Card key={tour.id} className="p-6">
-          <div className="flex flex-col justify-between gap-4 border-b border-[#303030] pb-5 lg:flex-row lg:items-center">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#302D55] pb-5 lg:flex-row lg:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{tour.format.toUpperCase()}</Badge>
@@ -467,17 +473,17 @@ export function CocHubClient() {
                   {tour.bracketType.replace("_", " ")}
                 </Badge>
               </div>
-              <h2 className="font-display mt-3 text-2xl font-semibold text-[#F5F0E8]">
+              <h2 className="font-display mt-3 text-2xl font-semibold text-[#F5F5FF]">
                 {tour.title}
               </h2>
-              <p className="mt-1 text-sm text-[#929292]">{tour.description}</p>
-              <p className="mt-2 text-xs text-[#D4AF72]">
+              <p className="mt-1 text-sm text-[#A5A4C4]">{tour.description}</p>
+              <p className="mt-2 text-xs text-[#A78BFA]">
                 Protocol: {tour.challengeProtocol} · Prize: {tour.sponsorPrizeSummary}
               </p>
             </div>
 
             <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-              <span className="text-xs text-[#929292]">
+              <span className="text-xs text-[#A5A4C4]">
                 {tour.registeredSides.length} / {tour.maxParticipants} Registered
               </span>
               <Button size="sm" onClick={() => handleRegisterSide(tour.id)}>
@@ -488,22 +494,22 @@ export function CocHubClient() {
 
           {/* Registered Sides */}
           <div className="mt-4">
-            <p className="text-xs font-semibold tracking-wider text-[#929292] uppercase">
+            <p className="text-xs font-semibold tracking-wider text-[#A5A4C4] uppercase">
               Registered Participants
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {tour.registeredSides.map((side) => (
                 <span
                   key={side.id}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#303030] bg-[#101010] px-3 py-1.5 text-xs text-[#F5F0E8]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#302D55] bg-[#100F26] px-3 py-1.5 text-xs text-[#F5F5FF]"
                 >
-                  <span className="text-[#D4AF72]">#{side.seed}</span>
+                  <span className="text-[#A78BFA]">#{side.seed}</span>
                   <span>{side.name}</span>
-                  <span className="font-mono text-[#929292]">{side.tag}</span>
+                  <span className="font-mono text-[#A5A4C4]">{side.tag}</span>
                 </span>
               ))}
               {tour.registeredSides.length === 0 && (
-                <span className="text-xs text-[#929292]">
+                <span className="text-xs text-[#A5A4C4]">
                   No entries yet. Be the first to register!
                 </span>
               )}
@@ -513,7 +519,7 @@ export function CocHubClient() {
           {/* Fixtures & War Result Verification */}
           {tour.fixtures.length > 0 && (
             <div className="mt-6 space-y-3">
-              <p className="text-xs font-semibold tracking-wider text-[#929292] uppercase">
+              <p className="text-xs font-semibold tracking-wider text-[#A5A4C4] uppercase">
                 War / Match Fixtures (In-Game Result Kept Separate From Competition Points)
               </p>
               {tour.fixtures.map((fix) => {
@@ -526,10 +532,10 @@ export function CocHubClient() {
                 return (
                   <div
                     key={fix.id}
-                    className="rounded-xl border border-[#303030] bg-[#141414] p-4"
+                    className="rounded-xl border border-[#302D55] bg-[#171632] p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#D4AF72]">
+                      <span className="text-xs font-semibold text-[#A78BFA]">
                         Round {fix.roundNumber} · Match #{fix.matchNumber} ·{" "}
                         {fix.challengeProtocol}
                       </span>
@@ -547,15 +553,15 @@ export function CocHubClient() {
                     </div>
 
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-lg border border-[#303030] bg-[#101010] p-3">
+                      <div className="rounded-lg border border-[#302D55] bg-[#100F26] p-3">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[#F5F0E8]">
+                          <span className="font-semibold text-[#F5F5FF]">
                             {fix.sideAName}{" "}
-                            <span className="font-mono text-xs text-[#929292]">
+                            <span className="font-mono text-xs text-[#A5A4C4]">
                               {fix.sideATag}
                             </span>
                           </span>
-                          <span className="text-sm font-semibold text-[#D4AF72]">
+                          <span className="text-sm font-semibold text-[#A78BFA]">
                             {fix.verifiedStarsA ?? fix.submittedStarsA}★ (
                             {fix.verifiedDestructionA ?? fix.submittedDestructionA}%)
                           </span>
@@ -593,15 +599,15 @@ export function CocHubClient() {
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-[#303030] bg-[#101010] p-3">
+                      <div className="rounded-lg border border-[#302D55] bg-[#100F26] p-3">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[#F5F0E8]">
+                          <span className="font-semibold text-[#F5F5FF]">
                             {fix.sideBName}{" "}
-                            <span className="font-mono text-xs text-[#929292]">
+                            <span className="font-mono text-xs text-[#A5A4C4]">
                               {fix.sideBTag}
                             </span>
                           </span>
-                          <span className="text-sm font-semibold text-[#D4AF72]">
+                          <span className="text-sm font-semibold text-[#A78BFA]">
                             {fix.verifiedStarsB ?? fix.submittedStarsB}★ (
                             {fix.verifiedDestructionB ?? fix.submittedDestructionB}%)
                           </span>
@@ -641,9 +647,9 @@ export function CocHubClient() {
                     </div>
 
                     {fix.inGameWarResult && (
-                      <p className="mt-2.5 text-xs text-[#929292]">
+                      <p className="mt-2.5 text-xs text-[#A5A4C4]">
                         Raw In-Game War Log:{" "}
-                        <span className="text-[#F5F0E8]">{fix.inGameWarResult}</span>
+                        <span className="text-[#F5F5FF]">{fix.inGameWarResult}</span>
                         {" · "}Custom Points: {fix.customPointsA} vs {fix.customPointsB}
                       </p>
                     )}
@@ -706,17 +712,61 @@ export function CocHubClient() {
         </Button>
       }
     >
+      <div className="overflow-hidden rounded-3xl border border-[#6366F1]/55 bg-[#1D1B3B] shadow-[0_20px_50px_-20px_rgba(99,102,241,0.45)]">
+        <div className="grid items-center lg:grid-cols-12">
+          <div className="min-w-0 p-6 sm:p-8 lg:col-span-7">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="primary">
+                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                Flagship Arena
+              </Badge>
+              <Badge variant="success">Free Player Entry · Compliant</Badge>
+            </div>
+            <h2 className="font-display mt-3 text-2xl font-bold text-[#F5F5FF] sm:text-3xl">
+              Clash of Clans Wars, 1v1 &amp; Clan Leagues
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#A5A4C4] sm:text-sm">
+              Compete in 5v5, 10v10, 15v15, 30v30, and Custom Wars, Town Hall
+              Divisions (TH10–TH18), War Challenge Matchmaking, and verified Clan
+              &amp; Player Leaderboards.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <Button size="sm" onClick={() => setTab("cvc")}>
+                Clan vs Clan Wars
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setTab("1v1")}>
+                Individual 1v1
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setTab("challenges")}>
+                War Challenges
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setTab("rankings")}>
+                Rankings &amp; Champions
+              </Button>
+            </div>
+          </div>
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#100F26] lg:col-span-5 lg:aspect-auto lg:h-full lg:min-h-[250px]">
+            <img
+              src={getGameBanner("clash-of-clans", siteAssets)}
+              alt="Clash of Clans hero banner artwork"
+              className="h-full w-full object-cover"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1D1B3B] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#1D1B3B] lg:via-transparent lg:to-transparent" />
+          </div>
+        </div>
+      </div>
+
       <ConfigNoticeBanner
         tone="compliance"
         title="Supercell Tournament Guidelines & Free-Entry Compliance Active"
         message="All Clash of Clans competitions on LuckyArena are strictly free for players to enter—no player entry fees, wagering, or pooled-stake payouts are enabled. Prizes are community honor or organizer/sponsor-funded subject to applicable guidelines. Official Supercell API lookup is supported server-side with full manual verification fallback."
       />
 
-      {/* Horizontal Tab Bar */}
+      {/* Responsive Tab Bar */}
       <div
         role="tablist"
         aria-label="Clash of Clans sections"
-        className="flex gap-2 overflow-x-auto border-b border-[#303030] pb-3"
+        className="flex flex-wrap gap-2 border-b border-[#302D55] pb-3"
       >
         {tabs.map((item) => (
           <button
@@ -727,8 +777,8 @@ export function CocHubClient() {
             onClick={() => setTab(item.id)}
             className={`shrink-0 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
               tab === item.id
-                ? "border-[#D4AF72] bg-[#D4AF72] font-semibold text-[#101010]"
-                : "border-[#303030] bg-[#191919] text-[#929292] hover:text-[#F5F0E8]"
+                ? "border-[#A78BFA] bg-[#6366F1] font-semibold text-[#F5F5FF]"
+                : "border-[#302D55] bg-[#1D1B3B] text-[#A5A4C4] hover:text-[#F5F5FF]"
             }`}
           >
             {item.label}
@@ -750,32 +800,32 @@ export function CocHubClient() {
                   {
                     label: "Active CoC Tournaments",
                     val: tournaments.length,
-                    icon: <Swords className="h-4 w-4 text-[#D4AF72]" />,
+                    icon: <Swords className="h-4 w-4 text-[#A78BFA]" />,
                   },
                   {
                     label: "Verified Clans",
                     val: clans.filter((c) => c.verificationStatus === "verified").length,
-                    icon: <Shield className="h-4 w-4 text-[#D4AF72]" />,
+                    icon: <Shield className="h-4 w-4 text-[#A78BFA]" />,
                   },
                   {
                     label: "Open War Challenges",
                     val: challenges.filter((c) => c.status === "open").length,
-                    icon: <Flame className="h-4 w-4 text-[#D4AF72]" />,
+                    icon: <Flame className="h-4 w-4 text-[#A78BFA]" />,
                   },
                   {
                     label: "Open Disputes",
                     val: disputes.filter((d) => d.status === "open").length,
-                    icon: <Award className="h-4 w-4 text-[#D4AF72]" />,
+                    icon: <Award className="h-4 w-4 text-[#A78BFA]" />,
                   },
                 ].map((stat) => (
                   <Card key={stat.label} className="p-5">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs text-[#929292] uppercase">
+                      <p className="text-xs text-[#A5A4C4] uppercase">
                         {stat.label}
                       </p>
                       {stat.icon}
                     </div>
-                    <p className="font-display mt-2 text-3xl font-semibold text-[#F5F0E8]">
+                    <p className="font-display mt-2 text-3xl font-semibold text-[#F5F5FF]">
                       {stat.val}
                     </p>
                   </Card>
@@ -784,10 +834,10 @@ export function CocHubClient() {
 
               {/* Official CoC API Lookup Panel */}
               <Card className="p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+                <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
                   Official Clash of Clans API Tag Lookup
                 </h2>
-                <p className="mt-1 text-xs text-[#929292]">
+                <p className="mt-1 text-xs text-[#A5A4C4]">
                   Look up real-time Supercell clan or player profiles via{" "}
                   <code>COC_API_TOKEN</code> (server-side only), or register manually.
                 </p>
@@ -834,18 +884,18 @@ export function CocHubClient() {
                           : "Individual 1v1"}{" "}
                         · {t.format.toUpperCase()}
                       </Badge>
-                      <span className="text-xs text-[#929292]">
+                      <span className="text-xs text-[#A5A4C4]">
                         {t.thDivisionLabel}
                       </span>
                     </div>
-                    <h3 className="font-display mt-3 text-xl font-semibold text-[#F5F0E8]">
+                    <h3 className="font-display mt-3 text-xl font-semibold text-[#F5F5FF]">
                       {t.title}
                     </h3>
-                    <p className="mt-2 text-xs text-[#929292]">
+                    <p className="mt-2 text-xs text-[#A5A4C4]">
                       {t.description}
                     </p>
-                    <div className="mt-4 flex items-center justify-between border-t border-[#303030] pt-4 text-xs">
-                      <span className="text-[#D4AF72]">
+                    <div className="mt-4 flex items-center justify-between border-t border-[#302D55] pt-4 text-xs">
+                      <span className="text-[#A78BFA]">
                         {t.registeredSides.length}/{t.maxParticipants} joined
                       </span>
                       <button
@@ -853,7 +903,7 @@ export function CocHubClient() {
                         onClick={() =>
                           setTab(t.category === "clan_vs_clan" ? "cvc" : "1v1")
                         }
-                        className="font-semibold text-[#F5F0E8] hover:text-[#D4AF72]"
+                        className="font-semibold text-[#F5F5FF] hover:text-[#A78BFA]"
                       >
                         Manage Bracket →
                       </button>
@@ -870,7 +920,7 @@ export function CocHubClient() {
           {tab === "challenges" && (
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+                <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
                   Post War Challenge
                 </h2>
                 <form onSubmit={handlePostChallenge} className="mt-4 space-y-3">
@@ -948,15 +998,15 @@ export function CocHubClient() {
                         {c.status.toUpperCase()}
                       </Badge>
                     </div>
-                    <h3 className="font-display mt-3 text-xl font-semibold text-[#F5F0E8]">
+                    <h3 className="font-display mt-3 text-xl font-semibold text-[#F5F5FF]">
                       {c.challengerClanName}{" "}
-                      <span className="font-mono text-sm text-[#929292]">
+                      <span className="font-mono text-sm text-[#A5A4C4]">
                         {c.challengerClanTag}
                       </span>
                     </h3>
-                    <p className="mt-1.5 text-xs text-[#929292]">{c.notes}</p>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#303030] pt-3 text-xs">
-                      <span className="text-[#929292]">
+                    <p className="mt-1.5 text-xs text-[#A5A4C4]">{c.notes}</p>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#302D55] pt-3 text-xs">
+                      <span className="text-[#A5A4C4]">
                         Proposed: {formatShortDate(c.proposedTime)}
                       </span>
                       {c.status === "open" ? (
@@ -967,7 +1017,7 @@ export function CocHubClient() {
                           Accept Challenge
                         </Button>
                       ) : (
-                        <span className="font-medium text-[#D4AF72]">
+                        <span className="font-medium text-[#A78BFA]">
                           Accepted by {c.acceptedByClanName} ({c.acceptedByClanTag})
                         </span>
                       )}
@@ -981,7 +1031,7 @@ export function CocHubClient() {
           {tab === "clans" && (
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+                <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
                   Register Clan
                 </h2>
                 <form onSubmit={handleRegisterClan} className="mt-4 space-y-3">
@@ -1040,25 +1090,25 @@ export function CocHubClient() {
                       >
                         {clan.verificationStatus.toUpperCase()}
                       </Badge>
-                      <span className="font-mono text-xs text-[#D4AF72]">
+                      <span className="font-mono text-xs text-[#A78BFA]">
                         {clan.clanTag}
                       </span>
                     </div>
-                    <h3 className="font-display mt-3 text-xl font-semibold text-[#F5F0E8]">
+                    <h3 className="font-display mt-3 text-xl font-semibold text-[#F5F5FF]">
                       {clan.name}
                     </h3>
-                    <p className="mt-1 text-xs text-[#929292]">
+                    <p className="mt-1 text-xs text-[#A5A4C4]">
                       Lv.{clan.clanLevel} · {clan.warLeague} · Leader:{" "}
                       {clan.leaderName}
                     </p>
-                    <p className="mt-2 text-xs text-[#929292]">
+                    <p className="mt-2 text-xs text-[#A5A4C4]">
                       {clan.description}
                     </p>
-                    <div className="mt-4 flex justify-between border-t border-[#303030] pt-3 text-xs">
-                      <span className="text-[#F5F0E8]">
+                    <div className="mt-4 flex justify-between border-t border-[#302D55] pt-3 text-xs">
+                      <span className="text-[#F5F5FF]">
                         {clan.totalStars}★ Total
                       </span>
-                      <span className="text-[#D4AF72]">
+                      <span className="text-[#A78BFA]">
                         {clan.avgDestruction}% Avg Destr.
                       </span>
                     </div>
@@ -1071,7 +1121,7 @@ export function CocHubClient() {
           {tab === "players" && (
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+                <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
                   Register 1v1 Player
                 </h2>
                 <form onSubmit={handleRegisterPlayer} className="mt-4 space-y-3">
@@ -1092,7 +1142,7 @@ export function CocHubClient() {
                   <div>
                     <label
                       htmlFor="p-th"
-                      className="mb-1 block text-xs text-[#929292]"
+                      className="mb-1 block text-xs text-[#A5A4C4]"
                     >
                       Town Hall Level
                     </label>
@@ -1114,7 +1164,7 @@ export function CocHubClient() {
               <Card className="overflow-hidden lg:col-span-2">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-[#303030] bg-[#141414] text-xs text-[#929292] uppercase">
+                    <thead className="border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
                       <tr>
                         <th scope="col" className="px-4 py-3">
                           Player
@@ -1130,21 +1180,21 @@ export function CocHubClient() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#303030] bg-[#101010]">
+                    <tbody className="divide-y divide-[#302D55] bg-[#100F26]">
                       {players.map((p) => (
                         <tr key={p.id}>
                           <td className="px-4 py-3">
-                            <p className="font-medium text-[#F5F0E8]">
+                            <p className="font-medium text-[#F5F5FF]">
                               {p.inGameName}
                             </p>
-                            <p className="font-mono text-xs text-[#929292]">
+                            <p className="font-mono text-xs text-[#A5A4C4]">
                               {p.playerTag}
                             </p>
                           </td>
                           <td className="px-4 py-3">
                             <Badge>TH {p.townHallLevel}</Badge>
                           </td>
-                          <td className="px-4 py-3 text-[#F5F0E8]">
+                          <td className="px-4 py-3 text-[#F5F5FF]">
                             {p.warStars.toLocaleString()}★
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -1165,8 +1215,8 @@ export function CocHubClient() {
             <div className="space-y-6">
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card className="p-6">
-                  <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-                    <Trophy className="h-5 w-5 text-[#D4AF72]" />
+                  <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+                    <Trophy className="h-5 w-5 text-[#A78BFA]" />
                     Clan Rankings
                   </h2>
                   <div className="mt-4 space-y-2.5">
@@ -1175,24 +1225,24 @@ export function CocHubClient() {
                       .map((clan, idx) => (
                         <div
                           key={clan.id}
-                          className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-4 py-3"
+                          className="flex items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-4 py-3"
                         >
                           <div>
-                            <span className="mr-2 font-semibold text-[#D4AF72]">
+                            <span className="mr-2 font-semibold text-[#A78BFA]">
                               #{idx + 1}
                             </span>
-                            <span className="font-medium text-[#F5F0E8]">
+                            <span className="font-medium text-[#F5F5FF]">
                               {clan.name}
                             </span>
-                            <span className="ml-2 font-mono text-xs text-[#929292]">
+                            <span className="ml-2 font-mono text-xs text-[#A5A4C4]">
                               {clan.clanTag}
                             </span>
                           </div>
                           <div className="text-right text-xs">
-                            <p className="font-semibold text-[#F5F0E8]">
+                            <p className="font-semibold text-[#F5F5FF]">
                               {clan.totalStars}★ · {clan.wins}W
                             </p>
-                            <p className="text-[#929292]">
+                            <p className="text-[#A5A4C4]">
                               {clan.avgDestruction}% avg
                             </p>
                           </div>
@@ -1202,8 +1252,8 @@ export function CocHubClient() {
                 </Card>
 
                 <Card className="p-6">
-                  <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-                    <UserCheck className="h-5 w-5 text-[#D4AF72]" />
+                  <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+                    <UserCheck className="h-5 w-5 text-[#A78BFA]" />
                     Player 1v1 Rankings
                   </h2>
                   <div className="mt-4 space-y-2.5">
@@ -1212,20 +1262,20 @@ export function CocHubClient() {
                       .map((p, idx) => (
                         <div
                           key={p.id}
-                          className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-4 py-3"
+                          className="flex items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-4 py-3"
                         >
                           <div>
-                            <span className="mr-2 font-semibold text-[#D4AF72]">
+                            <span className="mr-2 font-semibold text-[#A78BFA]">
                               #{idx + 1}
                             </span>
-                            <span className="font-medium text-[#F5F0E8]">
+                            <span className="font-medium text-[#F5F5FF]">
                               {p.inGameName}
                             </span>
-                            <span className="ml-2 text-xs text-[#929292]">
+                            <span className="ml-2 text-xs text-[#A5A4C4]">
                               TH{p.townHallLevel}
                             </span>
                           </div>
-                          <span className="text-xs font-semibold text-[#D4AF72]">
+                          <span className="text-xs font-semibold text-[#A78BFA]">
                             {p.warStars.toLocaleString()}★
                           </span>
                         </div>
@@ -1235,29 +1285,29 @@ export function CocHubClient() {
               </div>
 
               <Card className="p-6">
-                <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-[#F5F0E8]">
-                  <Crown className="h-5 w-5 text-[#D4AF72]" />
+                <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-[#F5F5FF]">
+                  <Crown className="h-5 w-5 text-[#A78BFA]" />
                   Hall of Fame — Past Champions
                 </h2>
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   {champions.map((ch) => (
                     <div
                       key={ch.id}
-                      className="rounded-xl border border-[#D4AF72]/40 bg-[#101010] p-5"
+                      className="rounded-xl border border-[#A78BFA]/40 bg-[#100F26] p-5"
                     >
                       <div className="flex items-center justify-between">
                         <Badge>{ch.seasonLabel}</Badge>
-                        <span className="text-xs text-[#929292]">
+                        <span className="text-xs text-[#A5A4C4]">
                           {ch.category}
                         </span>
                       </div>
-                      <h3 className="font-display mt-3 text-2xl font-semibold text-[#D4AF72]">
+                      <h3 className="font-display mt-3 text-2xl font-semibold text-[#A78BFA]">
                         {ch.winnerName}
                       </h3>
-                      <p className="text-xs text-[#F5F0E8]">
+                      <p className="text-xs text-[#F5F5FF]">
                         {ch.tournamentTitle} · {ch.winnerTag}
                       </p>
-                      <p className="mt-2 text-xs text-[#929292]">
+                      <p className="mt-2 text-xs text-[#A5A4C4]">
                         {ch.totalStars}★ · {ch.avgDestruction}% Avg Destruction
                       </p>
                     </div>
@@ -1269,17 +1319,17 @@ export function CocHubClient() {
 
           {tab === "create" && (
             <Card className="max-w-3xl p-6 sm:p-8">
-              <h2 className="font-display text-2xl font-semibold text-[#F5F0E8]">
+              <h2 className="font-display text-2xl font-semibold text-[#F5F5FF]">
                 Create Clash of Clans Tournament
               </h2>
-              <p className="mt-1 text-xs text-[#929292]">
+              <p className="mt-1 text-xs text-[#A5A4C4]">
                 Player participation is strictly free per Supercell Tournament
                 Guidelines.
               </p>
 
               <form onSubmit={handleCreateCocTournament} className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="coc-t-title" className="mb-1 block text-xs text-[#929292]">
+                  <label htmlFor="coc-t-title" className="mb-1 block text-xs text-[#A5A4C4]">
                     Tournament Title
                   </label>
                   <Input
@@ -1293,7 +1343,7 @@ export function CocHubClient() {
 
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="coc-t-cat" className="mb-1 block text-xs text-[#929292]">
+                    <label htmlFor="coc-t-cat" className="mb-1 block text-xs text-[#A5A4C4]">
                       Category
                     </label>
                     <Select
@@ -1311,7 +1361,7 @@ export function CocHubClient() {
                   </div>
 
                   <div>
-                    <label htmlFor="coc-t-fmt" className="mb-1 block text-xs text-[#929292]">
+                    <label htmlFor="coc-t-fmt" className="mb-1 block text-xs text-[#A5A4C4]">
                       Format
                     </label>
                     <Select
@@ -1340,7 +1390,7 @@ export function CocHubClient() {
                   </div>
 
                   <div>
-                    <label htmlFor="coc-t-brk" className="mb-1 block text-xs text-[#929292]">
+                    <label htmlFor="coc-t-brk" className="mb-1 block text-xs text-[#A5A4C4]">
                       Bracket Engine
                     </label>
                     <Select
@@ -1358,7 +1408,7 @@ export function CocHubClient() {
 
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="coc-min-th" className="mb-1 block text-xs text-[#929292]">
+                    <label htmlFor="coc-min-th" className="mb-1 block text-xs text-[#A5A4C4]">
                       Min Town Hall
                     </label>
                     <Input
@@ -1371,7 +1421,7 @@ export function CocHubClient() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="coc-max-th" className="mb-1 block text-xs text-[#929292]">
+                    <label htmlFor="coc-max-th" className="mb-1 block text-xs text-[#A5A4C4]">
                       Max Town Hall
                     </label>
                     <Input
@@ -1384,7 +1434,7 @@ export function CocHubClient() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="coc-prize" className="mb-1 block text-xs text-[#929292]">
+                    <label htmlFor="coc-prize" className="mb-1 block text-xs text-[#A5A4C4]">
                       Sponsor / Community Prize
                     </label>
                     <Input
@@ -1396,7 +1446,7 @@ export function CocHubClient() {
                 </div>
 
                 <div>
-                  <label htmlFor="coc-desc" className="mb-1 block text-xs text-[#929292]">
+                  <label htmlFor="coc-desc" className="mb-1 block text-xs text-[#A5A4C4]">
                     Rules &amp; Challenge Protocol
                   </label>
                   <Textarea

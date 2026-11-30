@@ -4,30 +4,35 @@ import { cn } from "@/lib/utils";
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "gold" | "outline" | "ghost" | "danger";
+  variant?: "primary" | "gold" | "secondary" | "outline" | "ghost" | "danger";
   size?: "sm" | "md" | "lg";
 }
 
 export function Button({
   className,
-  variant = "gold",
+  variant = "primary",
   size = "md",
   type = "button",
   ...props
 }: ButtonProps) {
   const variants = {
-    gold: "bg-[#D4AF72] text-[#101010] hover:bg-[#E5C68E] font-semibold shadow-sm",
+    primary:
+      "bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[#F5F5FF] hover:from-[#5558E6] hover:to-[#7C4DFF] font-semibold shadow-[0_8px_22px_-8px_rgba(99,102,241,0.75)]",
+    gold:
+      "bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[#F5F5FF] hover:from-[#5558E6] hover:to-[#7C4DFF] font-semibold shadow-[0_8px_22px_-8px_rgba(99,102,241,0.75)]",
+    secondary:
+      "bg-[#26234A] text-[#F5F5FF] border border-[#302D55] hover:border-[#A78BFA]/60 hover:bg-[#2F2B5A] font-medium",
     outline:
-      "border border-[#303030] bg-[#191919] text-[#F5F0E8] hover:border-[#D4AF72]/60 hover:text-[#D4AF72]",
+      "border border-[#302D55] bg-[#171632] text-[#F5F5FF] hover:border-[#8B5CF6]/70 hover:bg-[#26234A] hover:text-[#A78BFA]",
     ghost:
-      "bg-transparent text-[#929292] hover:bg-[#191919] hover:text-[#F5F0E8]",
+      "bg-transparent text-[#A5A4C4] hover:bg-[#26234A] hover:text-[#F5F5FF]",
     danger:
-      "border border-red-500/40 bg-red-950/30 text-red-300 hover:bg-red-900/40",
+      "border border-red-500/40 bg-red-950/35 text-red-200 hover:bg-red-900/50",
   };
   const sizes = {
-    sm: "h-9 px-3.5 text-xs rounded-md",
-    md: "h-10 px-5 text-sm rounded-md",
-    lg: "h-12 px-7 text-sm rounded-md",
+    sm: "min-h-9 px-3.5 py-1.5 text-xs rounded-lg",
+    md: "min-h-10 px-5 py-2 text-sm rounded-xl",
+    lg: "min-h-12 px-7 py-2.5 text-sm rounded-xl",
   };
 
   return (
@@ -52,9 +57,9 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-[#303030] bg-[#191919]",
+        "rounded-2xl border border-[#302D55] bg-[#1D1B3B]",
         hoverable &&
-          "transition-all duration-200 hover:border-[#D4AF72]/45 hover:shadow-xl",
+          "transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B5CF6]/60 hover:bg-[#26234A] hover:shadow-[0_14px_34px_-12px_rgba(99,102,241,0.35)]",
         className
       )}
       {...props}
@@ -64,17 +69,19 @@ export function Card({
 
 export function Badge({
   className,
-  variant = "gold",
+  variant = "primary",
   ...props
 }: React.HTMLAttributes<HTMLSpanElement> & {
-  variant?: "gold" | "neutral" | "success" | "warning" | "danger";
+  variant?: "primary" | "gold" | "neutral" | "success" | "warning" | "danger" | "violet";
 }) {
   const variants = {
-    gold: "border-[#D4AF72]/40 bg-[#D4AF72]/10 text-[#D4AF72]",
-    neutral: "border-[#303030] bg-[#101010] text-[#929292]",
-    success: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300",
-    warning: "border-amber-500/35 bg-amber-500/10 text-amber-300",
-    danger: "border-red-500/35 bg-red-500/10 text-red-300",
+    primary: "border-[#6366F1]/45 bg-[#6366F1]/15 text-[#A78BFA]",
+    gold: "border-[#8B5CF6]/45 bg-[#8B5CF6]/15 text-[#A78BFA]",
+    violet: "border-[#A78BFA]/45 bg-[#8B5CF6]/20 text-[#F5F5FF]",
+    neutral: "border-[#302D55] bg-[#171632] text-[#A5A4C4]",
+    success: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    warning: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+    danger: "border-red-500/35 bg-red-500/15 text-red-200",
   };
   return (
     <span
@@ -95,7 +102,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "h-10 w-full rounded-md border border-[#303030] bg-[#101010] px-3.5 text-sm text-[#F5F0E8] placeholder:text-[#666666] transition-colors focus:border-[#D4AF72] focus:outline-none",
+        "h-10 w-full min-w-0 rounded-xl border border-[#302D55] bg-[#100F26] px-3.5 text-sm text-[#F5F5FF] placeholder:text-[#A5A4C4]/50 transition-colors focus:border-[#6366F1] focus:outline-none",
         className
       )}
       {...props}
@@ -110,7 +117,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full rounded-md border border-[#303030] bg-[#101010] p-3.5 text-sm text-[#F5F0E8] placeholder:text-[#666666] transition-colors focus:border-[#D4AF72] focus:outline-none",
+        "w-full min-w-0 rounded-xl border border-[#302D55] bg-[#100F26] p-3.5 text-sm text-[#F5F5FF] placeholder:text-[#A5A4C4]/50 transition-colors focus:border-[#6366F1] focus:outline-none",
         className
       )}
       {...props}
@@ -126,7 +133,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "h-10 w-full rounded-md border border-[#303030] bg-[#101010] px-3 text-sm text-[#F5F0E8] transition-colors focus:border-[#D4AF72] focus:outline-none",
+        "h-10 w-full min-w-0 rounded-xl border border-[#302D55] bg-[#100F26] px-3 text-sm text-[#F5F5FF] transition-colors focus:border-[#6366F1] focus:outline-none",
         className
       )}
       {...props}
@@ -139,7 +146,7 @@ export function Select({
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
-      className={cn("animate-pulse rounded-md bg-[#242424]", className)}
+      className={cn("animate-pulse rounded-xl bg-[#26234A]", className)}
       aria-hidden="true"
     />
   );
@@ -157,12 +164,12 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#303030] bg-[#151515] px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#303030] bg-[#191919] text-[#D4AF72]">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#302D55] bg-[#171632] px-6 py-12 text-center">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#302D55] bg-[#1D1B3B] text-[#A78BFA]">
         {icon}
       </div>
-      <h3 className="font-display text-lg font-semibold text-[#F5F0E8]">{title}</h3>
-      <p className="mt-1.5 max-w-md text-sm text-[#929292]">{description}</p>
+      <h3 className="font-display text-lg font-semibold text-[#F5F5FF]">{title}</h3>
+      <p className="mt-1.5 max-w-md text-sm text-[#A5A4C4]">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -182,20 +189,20 @@ export function ConfigNoticeBanner({
     <div
       role="note"
       className={cn(
-        "flex items-start gap-3 rounded-lg border px-4 py-3 text-xs leading-relaxed",
+        "flex items-start gap-3 rounded-xl border px-4 py-3 text-xs leading-relaxed",
         isCompliance
-          ? "border-[#D4AF72]/35 bg-[#D4AF72]/5 text-[#F5F0E8]"
-          : "border-amber-500/30 bg-amber-950/20 text-amber-100"
+          ? "border-[#6366F1]/40 bg-[#171632] text-[#F5F5FF]"
+          : "border-amber-500/35 bg-amber-950/25 text-amber-100"
       )}
     >
       {isCompliance ? (
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF72]" aria-hidden="true" />
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" aria-hidden="true" />
       ) : (
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
       )}
-      <div>
-        <p className="font-semibold tracking-wide text-[#F5F0E8]">{title}</p>
-        <p className="mt-0.5 text-[#929292]">{message}</p>
+      <div className="min-w-0">
+        <p className="font-semibold tracking-wide text-[#F5F5FF]">{title}</p>
+        <p className="mt-0.5 text-[#A5A4C4]">{message}</p>
       </div>
     </div>
   );

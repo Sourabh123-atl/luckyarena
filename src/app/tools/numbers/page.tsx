@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { ListOrdered, Loader2 } from "lucide-react";
@@ -35,7 +35,7 @@ export default function NumberGeneratorPage() {
       <Card className="max-w-2xl space-y-5 p-6">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="num-min" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="num-min" className="mb-1 block text-xs text-[#A5A4C4]">
               Minimum
             </label>
             <Input
@@ -46,7 +46,7 @@ export default function NumberGeneratorPage() {
             />
           </div>
           <div>
-            <label htmlFor="num-max" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="num-max" className="mb-1 block text-xs text-[#A5A4C4]">
               Maximum
             </label>
             <Input
@@ -57,7 +57,7 @@ export default function NumberGeneratorPage() {
             />
           </div>
           <div>
-            <label htmlFor="num-cnt" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="num-cnt" className="mb-1 block text-xs text-[#A5A4C4]">
               Quantity
             </label>
             <Input
@@ -81,11 +81,11 @@ export default function NumberGeneratorPage() {
         </Button>
 
         {results.length > 0 && (
-          <div className="flex flex-wrap gap-3 border-t border-[#303030] pt-5">
+          <div className="flex flex-wrap gap-3 border-t border-[#302D55] pt-5">
             {results.map((num, idx) => (
               <span
                 key={`${num}-${idx}`}
-                className="font-display flex h-16 min-w-16 items-center justify-center rounded-xl border border-[#D4AF72]/50 bg-[#101010] px-4 text-2xl font-semibold text-[#D4AF72]"
+                className="font-display flex h-16 min-w-16 items-center justify-center rounded-xl border border-[#A78BFA]/50 bg-[#100F26] px-4 text-2xl font-semibold text-[#A78BFA]"
               >
                 {num}
               </span>

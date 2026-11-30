@@ -45,7 +45,12 @@ export interface ConnectedAccount {
   status: "connected" | "requires_reauth";
 }
 
-export type GiveawayPlatform = "youtube" | "instagram" | "manual";
+export type GiveawayPlatform =
+  | "youtube"
+  | "instagram"
+  | "tiktok"
+  | "facebook"
+  | "manual";
 
 export interface GiveawayComment {
   id: string;
@@ -92,10 +97,14 @@ export interface GiveawayDrawLog {
 
 export type GameSlug =
   | "clash-of-clans"
+  | "brawl-stars"
+  | "hay-day"
+  | "clash-royale"
   | "bgmi"
   | "free-fire"
   | "valorant"
   | "minecraft"
+  | "other-games"
   | string;
 
 export type TournamentFormat =
@@ -347,7 +356,30 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export interface SiteAssets {
+  heroBannerUrl: string;
+  heroHeadline: string;
+  heroSubtitle: string;
+  gameArtworks: Record<string, string>;
+  updatedAt?: string;
+}
+
+export interface GameConfig {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  modes: string;
+  bannerUrl: string;
+  accentColor: string;
+  route: string;
+  isFlagship?: boolean;
+  isTrending?: boolean;
+  isCustom?: boolean;
+}
+
 export interface PlatformStore {
+  seededV2?: boolean;
   users: UserProfile[];
   connectedAccounts: ConnectedAccount[];
   teams: TeamRecord[];
@@ -361,4 +393,6 @@ export interface PlatformStore {
   cocDisputes: CocDispute[];
   cocChampions: CocChampion[];
   auditLogs: AuditLogEntry[];
+  siteAssets?: SiteAssets;
+  customGames?: GameConfig[];
 }

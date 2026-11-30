@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Loader2, Sparkles, Upload } from "lucide-react";
@@ -95,7 +95,7 @@ export default function ManualGiveawayPage() {
         <Card className="space-y-4 p-6 lg:col-span-2">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="man-title" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="man-title" className="mb-1 block text-xs text-[#A5A4C4]">
                 Giveaway Title
               </label>
               <Input
@@ -105,7 +105,7 @@ export default function ManualGiveawayPage() {
               />
             </div>
             <div>
-              <label htmlFor="man-prize" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="man-prize" className="mb-1 block text-xs text-[#A5A4C4]">
                 Prize
               </label>
               <Input
@@ -118,10 +118,10 @@ export default function ManualGiveawayPage() {
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="man-list" className="text-xs text-[#929292]">
+              <label htmlFor="man-list" className="text-xs text-[#A5A4C4]">
                 Participant List (`@username, optional note` — one per line)
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#D4AF72] hover:underline">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#A78BFA] hover:underline">
                 <Upload className="h-3.5 w-3.5" />
                 Upload CSV
                 <input
@@ -143,11 +143,11 @@ export default function ManualGiveawayPage() {
 
         <Card className="flex flex-col justify-between p-6">
           <div className="space-y-4">
-            <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+            <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
               Draw Settings
             </h2>
             <div>
-              <label htmlFor="man-cnt" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="man-cnt" className="mb-1 block text-xs text-[#A5A4C4]">
                 Winner Count
               </label>
               <Input
@@ -159,13 +159,13 @@ export default function ManualGiveawayPage() {
                 onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
               />
             </div>
-            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-3.5 py-2.5 text-xs">
+            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs">
               <span>Remove Duplicate Entries</span>
               <input
                 type="checkbox"
                 checked={deduplicateUsers}
                 onChange={(e) => setDeduplicateUsers(e.target.checked)}
-                className="accent-[#D4AF72]"
+                className="accent-[#A78BFA]"
               />
             </label>
           </div>

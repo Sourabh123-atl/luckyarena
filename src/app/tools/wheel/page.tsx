@@ -8,12 +8,12 @@ import { Badge, Button, Card, Textarea } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 
 const WHEEL_SHADES = [
-  "#1D1D1D",
-  "#29241B",
-  "#151515",
-  "#342B1B",
-  "#1E1E1E",
-  "#262015",
+  "#171632",
+  "#26234A",
+  "#312E6B",
+  "#4338CA",
+  "#5B21B6",
+  "#1D1B3B",
 ];
 
 export default function LuckyWheelPage() {
@@ -71,7 +71,7 @@ export default function LuckyWheelPage() {
         confetti({
           particleCount: 55,
           spread: 60,
-          colors: ["#D4AF72", "#F5F0E8"],
+          colors: ["#A78BFA", "#F5F5FF"],
         });
         toast({
           title: "Wheel Result",
@@ -89,18 +89,18 @@ export default function LuckyWheelPage() {
   return (
     <AppShell
       title="Lucky Wheel"
-      subtitle="Luxury gold prize wheel backed by server-side cryptographic random selection"
+      subtitle="Interactive gaming prize wheel backed by server-side cryptographic random selection"
     >
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card className="flex flex-col items-center justify-center p-8 lg:col-span-3">
+        <Card className="flex min-w-0 flex-col items-center justify-center p-5 sm:p-8 lg:col-span-3">
           <div className="relative flex flex-col items-center">
             {/* Pointer */}
             <div
               aria-hidden="true"
-              className="z-10 -mb-3 h-0 w-0 border-x-[12px] border-t-[20px] border-x-transparent border-t-[#D4AF72]"
+              className="z-10 -mb-3 h-0 w-0 border-x-[12px] border-t-[20px] border-x-transparent border-t-[#A78BFA]"
             />
             <div
-              className="relative h-72 w-72 rounded-full border-4 border-[#D4AF72] shadow-2xl sm:h-96 sm:w-96"
+              className="relative h-64 w-64 rounded-full border-4 border-[#6366F1] shadow-[0_18px_45px_-12px_rgba(99,102,241,0.55)] min-[400px]:h-72 min-[400px]:w-72 sm:h-96 sm:w-96"
               style={{
                 transform: `rotate(${rotation}deg)`,
                 transition: spinning
@@ -116,7 +116,7 @@ export default function LuckyWheelPage() {
                             }deg ${(idx + 1) * sliceAngle}deg`
                         )
                         .join(", ")})`
-                    : "#191919",
+                    : "#1D1B3B",
               }}
             >
               {items.map((label, idx) => {
@@ -124,7 +124,7 @@ export default function LuckyWheelPage() {
                 return (
                   <div
                     key={`${label}-${idx}`}
-                    className="pointer-events-none absolute top-1/2 left-1/2 origin-left text-xs font-semibold text-[#F5F0E8]"
+                    className="pointer-events-none absolute top-1/2 left-1/2 origin-left text-xs font-semibold text-[#F5F5FF]"
                     style={{
                       transform: `rotate(${angle - 90}deg) translateX(34px)`,
                       width: "40%",
@@ -134,7 +134,7 @@ export default function LuckyWheelPage() {
                   </div>
                 );
               })}
-              <div className="absolute top-1/2 left-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D4AF72] bg-[#101010] text-[#D4AF72]">
+              <div className="absolute top-1/2 left-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#A78BFA] bg-[#100F26] text-[#A78BFA]">
                 <Disc3 className="h-5 w-5" aria-hidden="true" />
               </div>
             </div>
@@ -144,7 +144,7 @@ export default function LuckyWheelPage() {
             {winner && (
               <div className="mb-4">
                 <Badge>Selected Winner</Badge>
-                <p className="font-display mt-2 text-3xl font-semibold text-[#D4AF72]">
+                <p className="font-display mt-2 text-3xl font-semibold text-[#A78BFA]">
                   {winner}
                 </p>
               </div>
@@ -157,10 +157,10 @@ export default function LuckyWheelPage() {
         </Card>
 
         <Card className="p-6 lg:col-span-2">
-          <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+          <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
             Wheel Entries ({items.length})
           </h2>
-          <p className="mt-1 text-xs text-[#929292]">
+          <p className="mt-1 text-xs text-[#A5A4C4]">
             One participant, clan, or prize per line.
           </p>
           <Textarea
@@ -170,8 +170,8 @@ export default function LuckyWheelPage() {
             onChange={(e) => setRawNames(e.target.value)}
             className="mt-4"
           />
-          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#929292]">
-            <Sparkles className="h-3.5 w-3.5 text-[#D4AF72]" />
+          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#A5A4C4]">
+            <Sparkles className="h-3.5 w-3.5 text-[#A78BFA]" />
             Winner index is computed server-side before wheel animation starts.
           </p>
         </Card>

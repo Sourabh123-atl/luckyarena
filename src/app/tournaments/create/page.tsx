@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import {
@@ -9,20 +9,46 @@ import {
   Card,
   Input,
   Select,
+  Skeleton,
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
+import { DEFAULT_GAMES } from "@/lib/games";
+import type { GameConfig } from "@/lib/types";
 
-export default function CreateTournamentPage() {
+function CreateTournamentInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const [submitting, setSubmitting] = React.useState(false);
+  const [games, setGames] = React.useState<GameConfig[]>(DEFAULT_GAMES);
+
+  const initialGameParam = searchParams.get("game") || "";
+  const matchedInitial =
+    DEFAULT_GAMES.find((g) => g.slug === initialGameParam)?.name || "Brawl Stars";
 
   const [title, setTitle] = React.useState("");
-  const [gameSelect, setGameSelect] = React.useState("BGMI");
+  const [gameSelect, setGameSelect] = React.useState(matchedInitial);
   const [customGame, setCustomGame] = React.useState("");
   const [format, setFormat] = React.useState("squad");
   const [bracketType, setBracketType] = React.useState("single_elimination");
+
+  React.useEffect(() => {
+    fetch("/api/assets")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.games)) {
+          setGames(d.games);
+          if (initialGameParam) {
+            const m = (d.games as GameConfig[]).find(
+              (g) => g.slug === initialGameParam
+            );
+            if (m) setGameSelect(m.name);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [initialGameParam]);
   const [visibility, setVisibility] = React.useState("public");
   const [maxParticipants, setMaxParticipants] = React.useState(16);
   const [prizeInfo, setPrizeInfo] = React.useState(
@@ -87,7 +113,7 @@ export default function CreateTournamentPage() {
       <Card className="max-w-3xl p-6 sm:p-8">
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="t-title" className="mb-1.5 block text-xs text-[#929292]">
+            <label htmlFor="t-title" className="mb-1.5 block text-xs text-[#A5A4C4]">
               Tournament Name
             </label>
             <Input
@@ -101,7 +127,7 @@ export default function CreateTournamentPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label htmlFor="t-game" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-game" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Game Selection
               </label>
               <Select
@@ -109,16 +135,19 @@ export default function CreateTournamentPage() {
                 value={gameSelect}
                 onChange={(e) => setGameSelect(e.target.value)}
               >
-                <option value="BGMI">BGMI</option>
-                <option value="Free Fire">Free Fire</option>
-                <option value="Valorant">Valorant</option>
-                <option value="Minecraft">Minecraft</option>
+                {games
+                  .filter((g) => g.slug !== "clash-of-clans" && g.slug !== "other-games")
+                  .map((g) => (
+                    <option key={g.slug} value={g.name}>
+                      {g.name}
+                    </option>
+                  ))}
                 <option value="custom">Other / Custom Game</option>
               </Select>
             </div>
 
             <div>
-              <label htmlFor="t-fmt" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-fmt" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Format
               </label>
               <Select
@@ -126,15 +155,16 @@ export default function CreateTournamentPage() {
                 value={format}
                 onChange={(e) => setFormat(e.target.value)}
               >
+                <option value="1v1">1v1 Duel</option>
                 <option value="solo">Solo</option>
                 <option value="duo">Duo</option>
-                <option value="squad">Squad</option>
+                <option value="squad">Squad / Team</option>
                 <option value="5v5">5v5 Team</option>
               </Select>
             </div>
 
             <div>
-              <label htmlFor="t-brk" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-brk" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Bracket Structure
               </label>
               <Select
@@ -152,7 +182,7 @@ export default function CreateTournamentPage() {
 
           {gameSelect === "custom" && (
             <div>
-              <label htmlFor="t-custom" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-custom" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Custom Game Title
               </label>
               <Input
@@ -167,7 +197,7 @@ export default function CreateTournamentPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label htmlFor="t-max" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-max" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Max Participants
               </label>
               <Input
@@ -180,7 +210,7 @@ export default function CreateTournamentPage() {
               />
             </div>
             <div>
-              <label htmlFor="t-vis" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-vis" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Visibility
               </label>
               <Select
@@ -193,7 +223,7 @@ export default function CreateTournamentPage() {
               </Select>
             </div>
             <div>
-              <label htmlFor="t-prize" className="mb-1.5 block text-xs text-[#929292]">
+              <label htmlFor="t-prize" className="mb-1.5 block text-xs text-[#A5A4C4]">
                 Prize Information
               </label>
               <Input
@@ -205,7 +235,7 @@ export default function CreateTournamentPage() {
           </div>
 
           <div>
-            <label htmlFor="t-desc" className="mb-1.5 block text-xs text-[#929292]">
+            <label htmlFor="t-desc" className="mb-1.5 block text-xs text-[#A5A4C4]">
               Description
             </label>
             <Textarea
@@ -218,7 +248,7 @@ export default function CreateTournamentPage() {
           </div>
 
           <div>
-            <label htmlFor="t-rules" className="mb-1.5 block text-xs text-[#929292]">
+            <label htmlFor="t-rules" className="mb-1.5 block text-xs text-[#A5A4C4]">
               Rules &amp; Requirements
             </label>
             <Textarea
@@ -230,7 +260,7 @@ export default function CreateTournamentPage() {
           </div>
 
           <div>
-            <label htmlFor="t-seeds" className="mb-1.5 block text-xs text-[#929292]">
+            <label htmlFor="t-seeds" className="mb-1.5 block text-xs text-[#A5A4C4]">
               Optional Initial Seeded Teams/Players (one per line to auto-generate brackets)
             </label>
             <Textarea
@@ -252,5 +282,19 @@ export default function CreateTournamentPage() {
         </form>
       </Card>
     </AppShell>
+  );
+}
+
+export default function CreateTournamentPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell title="Create Tournament">
+          <Skeleton className="h-96 w-full" />
+        </AppShell>
+      }
+    >
+      <CreateTournamentInner />
+    </Suspense>
   );
 }

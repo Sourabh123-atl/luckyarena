@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Crown, Trophy } from "lucide-react";
@@ -33,8 +33,8 @@ export default function LeaderboardPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="p-6">
-            <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-[#F5F0E8]">
-              <Crown className="h-5 w-5 text-[#D4AF72]" />
+            <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-[#F5F5FF]">
+              <Crown className="h-5 w-5 text-[#A78BFA]" />
               Clash of Clans Clan Standings
             </h2>
             <div className="mt-4 space-y-3">
@@ -43,16 +43,16 @@ export default function LeaderboardPage() {
                 .map((clan, idx) => (
                   <div
                     key={clan.id}
-                    className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-4 py-3"
+                    className="flex items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-4 py-3"
                   >
                     <div>
-                      <span className="mr-2 font-semibold text-[#D4AF72]">
+                      <span className="mr-2 font-semibold text-[#A78BFA]">
                         #{idx + 1}
                       </span>
-                      <span className="font-medium text-[#F5F0E8]">
+                      <span className="font-medium text-[#F5F5FF]">
                         {clan.name}
                       </span>
-                      <span className="ml-2 font-mono text-xs text-[#929292]">
+                      <span className="ml-2 font-mono text-xs text-[#A5A4C4]">
                         {clan.clanTag}
                       </span>
                     </div>
@@ -63,8 +63,8 @@ export default function LeaderboardPage() {
           </Card>
 
           <Card className="p-6">
-            <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-[#F5F0E8]">
-              <Trophy className="h-5 w-5 text-[#D4AF72]" />
+            <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-[#F5F5FF]">
+              <Trophy className="h-5 w-5 text-[#A78BFA]" />
               Multi-Game Standings
             </h2>
             <div className="mt-4 space-y-4">
@@ -73,9 +73,9 @@ export default function LeaderboardPage() {
                 .map((t) => (
                   <div
                     key={t.id}
-                    className="rounded-lg border border-[#303030] bg-[#101010] p-4"
+                    className="rounded-lg border border-[#302D55] bg-[#100F26] p-4"
                   >
-                    <p className="text-xs font-semibold text-[#D4AF72]">
+                    <p className="text-xs font-semibold text-[#A78BFA]">
                       {t.gameName} · {t.title}
                     </p>
                     <div className="mt-2 space-y-1.5 text-sm">
@@ -84,7 +84,7 @@ export default function LeaderboardPage() {
                           <span>
                             #{s.rank} {s.participantName}
                           </span>
-                          <span className="font-semibold text-[#D4AF72]">
+                          <span className="font-semibold text-[#A78BFA]">
                             {s.points} pts
                           </span>
                         </div>

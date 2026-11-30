@@ -3,25 +3,17 @@
 import React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Gamepad2, PlusCircle, Shield, Trophy } from "lucide-react";
+import { PlusCircle, Shield, Trophy } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import {
-  Badge,
   Card,
   EmptyState,
   Input,
   Skeleton,
 } from "@/components/ui/primitives";
-import { formatShortDate } from "@/lib/utils";
-import type { Tournament } from "@/lib/types";
-
-const GAMES = [
-  { slug: "all", label: "All Multi-Game" },
-  { slug: "bgmi", label: "BGMI" },
-  { slug: "free-fire", label: "Free Fire" },
-  { slug: "valorant", label: "Valorant" },
-  { slug: "minecraft", label: "Minecraft" },
-];
+import { TournamentCard } from "@/components/tournaments/TournamentCard";
+import { DEFAULT_GAMES, getGameBanner } from "@/lib/games";
+import type { GameConfig, SiteAssets, Tournament } from "@/lib/types";
 
 export function ExploreTournamentsClient() {
   const searchParams = useSearchParams();
@@ -38,14 +30,29 @@ export function ExploreTournamentsClient() {
     setFilterOverride({ fromParam: paramGame, game });
   const [query, setQuery] = React.useState("");
   const [tournaments, setTournaments] = React.useState<Tournament[]>([]);
+  const [games, setGames] = React.useState<GameConfig[]>(DEFAULT_GAMES);
+  const [siteAssets, setSiteAssets] = React.useState<SiteAssets | undefined>();
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
-    fetch("/api/tournaments")
-      .then((r) => r.json())
-      .then((d) => setTournaments(d.tournaments || []))
+    Promise.all([
+      fetch("/api/tournaments").then((r) => r.json()),
+      fetch("/api/assets").then((r) => r.json()).catch(() => null),
+    ])
+      .then(([d, a]) => {
+        setTournaments(d.tournaments || []);
+        if (Array.isArray(a?.games)) setGames(a.games);
+        if (a?.siteAssets) setSiteAssets(a.siteAssets);
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  const gamePills = [
+    { slug: "all", label: "All Games" },
+    ...games
+      .filter((g) => g.slug !== "clash-of-clans" && g.slug !== "other-games")
+      .map((g) => ({ slug: g.slug, label: g.name })),
+  ];
 
   const filtered = tournaments.filter((t) => {
     if (gameFilter !== "all" && t.gameSlug !== gameFilter) return false;
@@ -61,59 +68,60 @@ export function ExploreTournamentsClient() {
 
   return (
     <AppShell
-      title="Explore Tournaments"
-      subtitle="Reusable multi-game tournament engine for BGMI, Free Fire, Valorant, Minecraft, and custom games"
+      title="Gaming Tournaments"
+      subtitle="Reusable tournament engine across Brawl Stars, Hay Day, Clash Royale, BGMI, Free Fire, Valorant, Minecraft, and custom games"
       actions={
         <Link
           href="/tournaments/create"
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#D4AF72] px-3.5 text-xs font-semibold text-[#101010] hover:bg-[#E5C68E]"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 text-xs font-semibold text-[#F5F5FF]"
         >
-          <PlusCircle className="h-3.5 w-3.5" />
+          <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
           Create Tournament
         </Link>
       }
     >
       {/* Flagship CoC Callout */}
-      <Card className="flex flex-col justify-between gap-4 border-[#D4AF72]/40 bg-[#181612] p-5 sm:flex-row sm:items-center">
+      <Card className="flex flex-col justify-between gap-4 border-[#6366F1]/50 bg-gradient-to-r from-[#171632] to-[#1D1B3B] p-5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <Shield className="h-6 w-6 shrink-0 text-[#D4AF72]" aria-hidden="true" />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#6366F1]/20 text-[#A78BFA]">
+            <Shield className="h-6 w-6" aria-hidden="true" />
+          </span>
           <div>
-            <p className="text-sm font-semibold text-[#F5F0E8]">
-              Looking for Clash of Clans Wars or 1v1 TH Brackets?
+            <p className="text-sm font-bold text-[#F5F5FF]">
+              Clash of Clans Flagship Tournaments &amp; Clan Wars
             </p>
-            <p className="text-xs text-[#929292]">
-              Clash of Clans has its own dedicated flagship arena with Clan Tags,
-              Star + Destruction % scoring, and War Challenge Marketplace.
+            <p className="text-xs text-[#A5A4C4]">
+              5v5, 10v10, 15v15, 30v30 Clan Wars, Town Hall 1v1 brackets, War Challenge Marketplace &amp; Clan Rankings.
             </p>
           </div>
         </div>
         <Link
           href="/coc"
-          className="inline-flex h-9 shrink-0 items-center rounded-md border border-[#D4AF72] px-4 text-xs font-semibold text-[#D4AF72] hover:bg-[#D4AF72] hover:text-[#101010]"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 text-xs font-semibold text-[#F5F5FF]"
         >
           Open CoC Flagship Hub
         </Link>
       </Card>
 
       {/* Filters */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div className="flex flex-wrap gap-2">
-          {GAMES.map((g) => (
+          {gamePills.map((g) => (
             <button
               key={g.slug}
               type="button"
               onClick={() => setGameFilter(g.slug)}
-              className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                 gameFilter === g.slug
-                  ? "border-[#D4AF72] bg-[#D4AF72] font-semibold text-[#101010]"
-                  : "border-[#303030] bg-[#191919] text-[#929292] hover:text-[#F5F0E8]"
+                  ? "border-[#6366F1] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[#F5F5FF]"
+                  : "border-[#302D55] bg-[#171632] text-[#A5A4C4] hover:border-[#6366F1]/60 hover:text-[#F5F5FF]"
               }`}
             >
               {g.label}
             </button>
           ))}
         </div>
-        <div className="w-full sm:w-64">
+        <div className="w-full md:w-64">
           <Input
             aria-label="Search tournaments"
             placeholder="Search tournaments..."
@@ -124,9 +132,10 @@ export function ExploreTournamentsClient() {
       </div>
 
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-48 w-full" />
-          <Skeleton className="h-48 w-full" />
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-80 w-full" />
+          <Skeleton className="h-80 w-full" />
+          <Skeleton className="h-80 w-full" />
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -135,50 +144,13 @@ export function ExploreTournamentsClient() {
           description="Try selecting a different game filter or create a new tournament."
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((t) => (
-            <Link key={t.id} href={`/tournaments/${t.id}`}>
-              <Card hoverable className="flex h-full flex-col justify-between p-6">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF72]">
-                      <Gamepad2 className="h-4 w-4" aria-hidden="true" />
-                      {t.gameName}
-                    </span>
-                    <div className="flex gap-1.5">
-                      <Badge variant="neutral">{t.format.toUpperCase()}</Badge>
-                      <Badge
-                        variant={
-                          t.status === "live"
-                            ? "success"
-                            : t.status === "registration_open"
-                            ? "gold"
-                            : "neutral"
-                        }
-                      >
-                        {t.status.replace("_", " ")}
-                      </Badge>
-                    </div>
-                  </div>
-                  <h2 className="font-display mt-3 text-xl font-semibold text-[#F5F0E8]">
-                    {t.title}
-                  </h2>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#929292]">
-                    {t.description}
-                  </p>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between border-t border-[#303030] pt-4 text-xs text-[#929292]">
-                  <span>
-                    {t.registeredParticipants.length}/{t.maxParticipants} slots ·{" "}
-                    {t.bracketType.replace("_", " ")}
-                  </span>
-                  <span className="text-[#D4AF72]">
-                    Starts {formatShortDate(t.startsAt)}
-                  </span>
-                </div>
-              </Card>
-            </Link>
+            <TournamentCard
+              key={t.id}
+              tournament={t}
+              bannerUrl={getGameBanner(t.gameSlug, siteAssets, games)}
+            />
           ))}
         </div>
       )}

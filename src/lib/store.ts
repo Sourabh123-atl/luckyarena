@@ -1,8 +1,284 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { createDefaultSiteAssets } from "./games";
 import { getSupabaseAdminClient } from "./supabase/admin";
-import type { PlatformStore } from "./types";
+import type { PlatformStore, Tournament } from "./types";
+
+const V2_GAME_TOURNAMENTS: Tournament[] = [
+  {
+    id: "tour-bs-01",
+    slug: "brawl-stars-violet-showdown-cup",
+    title: "Brawl Stars 3v3 Gem Grab & Brawl Ball Cup",
+    gameSlug: "brawl-stars",
+    gameName: "Brawl Stars",
+    description:
+      "Fast-paced 3v3 team elimination cup featuring Gem Grab, Brawl Ball, and Bounty map rotations.",
+    format: "squad",
+    bracketType: "single_elimination",
+    visibility: "public",
+    maxParticipants: 16,
+    registeredParticipants: [
+      "Neon Mortis",
+      "Spike Syndicate",
+      "Colt Cruisers",
+      "Starlight Trio",
+      "Brawl Bandits",
+      "Amber Vanguard",
+    ],
+    registrationDeadline: "2026-12-09T18:00:00.000Z",
+    startsAt: "2026-12-11T16:00:00.000Z",
+    prizeInfo: "Sponsored Brawl Pass Plus + Champion Trophy Crest",
+    rulesText:
+      "Best-of-3 sets (First to 2 map wins). Friendly Battle rooms, Power 11 capped, no duplicate brawlers.",
+    isFreeEntry: true,
+    organizerName: "Aurelius Vale",
+    status: "live",
+    isApproved: true,
+    matches: [
+      {
+        id: "m-bs-1",
+        tournamentId: "tour-bs-01",
+        roundNumber: 1,
+        matchNumber: 1,
+        bracketSide: "winners",
+        participantA: "Neon Mortis",
+        participantB: "Spike Syndicate",
+        scoreA: 2,
+        scoreB: 1,
+        winner: "Neon Mortis",
+        scheduledAt: "2026-12-11T16:00:00.000Z",
+        roomCode: "BS-ROOM-712",
+        status: "verified",
+      },
+      {
+        id: "m-bs-2",
+        tournamentId: "tour-bs-01",
+        roundNumber: 1,
+        matchNumber: 2,
+        bracketSide: "winners",
+        participantA: "Colt Cruisers",
+        participantB: "Starlight Trio",
+        scoreA: 0,
+        scoreB: 0,
+        scheduledAt: "2026-12-11T17:00:00.000Z",
+        roomCode: "BS-ROOM-713",
+        status: "scheduled",
+      },
+    ],
+    standings: [
+      { rank: 1, participantName: "Neon Mortis", played: 3, wins: 3, losses: 0, points: 9 },
+      { rank: 2, participantName: "Spike Syndicate", played: 3, wins: 2, losses: 1, points: 6 },
+      { rank: 3, participantName: "Colt Cruisers", played: 2, wins: 1, losses: 1, points: 3 },
+    ],
+    createdAt: "2026-11-23T11:00:00.000Z",
+  },
+  {
+    id: "tour-bs-02",
+    slug: "brawl-stars-solo-showdown-royale",
+    title: "Solo Showdown Star Masters",
+    gameSlug: "brawl-stars",
+    gameName: "Brawl Stars",
+    description:
+      "Solo survival lobbies across Skull Creek and Feast or Famine with placement point accumulation.",
+    format: "solo",
+    bracketType: "league",
+    visibility: "public",
+    maxParticipants: 20,
+    registeredParticipants: ["CrowShadow", "ShellyMain", "LeonDash", "PiperAce"],
+    registrationDeadline: "2026-12-13T18:00:00.000Z",
+    startsAt: "2026-12-14T15:00:00.000Z",
+    prizeInfo: "Sponsored Creator Merchandise + Winner Badge",
+    rulesText: "No teaming allowed. Screenshot lobby placement proof required.",
+    isFreeEntry: true,
+    organizerName: "Aurelius Vale",
+    status: "registration_open",
+    isApproved: true,
+    matches: [],
+    standings: [
+      { rank: 1, participantName: "CrowShadow", played: 4, wins: 3, losses: 1, points: 28 },
+      { rank: 2, participantName: "PiperAce", played: 4, wins: 2, losses: 2, points: 24 },
+    ],
+    createdAt: "2026-11-24T10:00:00.000Z",
+  },
+  {
+    id: "tour-hd-01",
+    slug: "hay-day-autumn-harvest-derby",
+    title: "Hay Day Champions Neighborhood Derby",
+    gameSlug: "hay-day",
+    gameName: "Hay Day",
+    description:
+      "Friendly neighborhood Derby sprint & seasonal crop harvest challenge with community milestone badges.",
+    format: "squad",
+    bracketType: "league",
+    visibility: "public",
+    maxParticipants: 24,
+    registeredParticipants: [
+      "Clover Valley Farm",
+      "Golden Wheat Co-op",
+      "Sunbeam Acres",
+      "Maple Orchard",
+      "Bluebell Barn",
+    ],
+    registrationDeadline: "2026-12-12T18:00:00.000Z",
+    startsAt: "2026-12-13T12:00:00.000Z",
+    prizeInfo: "Community Harvest Trophy & Creator Spotlight",
+    rulesText:
+      "320+ point tasks only for Champions League tier. Upload Derby completion screenshot.",
+    isFreeEntry: true,
+    organizerName: "Aurelius Vale",
+    status: "registration_open",
+    isApproved: true,
+    matches: [],
+    standings: [
+      { rank: 1, participantName: "Clover Valley Farm", played: 5, wins: 4, losses: 1, points: 42 },
+      { rank: 2, participantName: "Golden Wheat Co-op", played: 5, wins: 4, losses: 1, points: 39 },
+      { rank: 3, participantName: "Sunbeam Acres", played: 5, wins: 3, losses: 2, points: 34 },
+    ],
+    createdAt: "2026-11-22T09:30:00.000Z",
+  },
+  {
+    id: "tour-hd-02",
+    slug: "hay-day-winter-valley-event",
+    title: "Winter Valley Truck & Boat Order Sprint",
+    gameSlug: "hay-day",
+    gameName: "Hay Day",
+    description:
+      "Cozy 48-hour community event tracking boat crates, town visitors, and seasonal farm decorations.",
+    format: "solo",
+    bracketType: "round_robin",
+    visibility: "public",
+    maxParticipants: 32,
+    registeredParticipants: ["FarmerMaya", "RoosterRex", "HoneyBeeFarm"],
+    registrationDeadline: "2026-12-19T18:00:00.000Z",
+    startsAt: "2026-12-21T10:00:00.000Z",
+    prizeInfo: "Seasonal Community Crest & Featured Farm Banner",
+    rulesText: "Open to all Farm Levels 25+. Fair play & screenshot verification.",
+    isFreeEntry: true,
+    organizerName: "Aurelius Vale",
+    status: "upcoming",
+    isApproved: true,
+    matches: [],
+    standings: [],
+    createdAt: "2026-11-26T08:00:00.000Z",
+  },
+  {
+    id: "tour-cr-01",
+    slug: "clash-royale-royal-arena-1v1",
+    title: "Royal Arena 1v1 Crown Championship",
+    gameSlug: "clash-royale",
+    gameName: "Clash Royale",
+    description:
+      "Competitive 1v1 Best-of-3 Duel format with tournament standard Level 11 caps and live bracket tracking.",
+    format: "1v1",
+    bracketType: "single_elimination",
+    visibility: "public",
+    maxParticipants: 32,
+    registeredParticipants: [
+      "RoyalPekka",
+      "MinerCycleOP",
+      "IceWizardPro",
+      "HogRider26",
+      "LogBaitKing",
+      "ElectroGiantX",
+    ],
+    registrationDeadline: "2026-12-08T18:00:00.000Z",
+    startsAt: "2026-12-10T17:30:00.000Z",
+    prizeInfo: "Sponsored Pass Royale + Arena Champion Crest",
+    rulesText:
+      "Level 11 Tournament Standard. Best-of-3 Duels (no repeat win conditions across Duel decks).",
+    isFreeEntry: true,
+    organizerName: "Aurelius Vale",
+    status: "live",
+    isApproved: true,
+    matches: [
+      {
+        id: "m-cr-1",
+        tournamentId: "tour-cr-01",
+        roundNumber: 1,
+        matchNumber: 1,
+        bracketSide: "winners",
+        participantA: "RoyalPekka",
+        participantB: "MinerCycleOP",
+        scoreA: 2,
+        scoreB: 0,
+        winner: "RoyalPekka",
+        scheduledAt: "2026-12-10T17:30:00.000Z",
+        roomCode: "CR-CLAN-902",
+        status: "verified",
+      },
+      {
+        id: "m-cr-2",
+        tournamentId: "tour-cr-01",
+        roundNumber: 1,
+        matchNumber: 2,
+        bracketSide: "winners",
+        participantA: "IceWizardPro",
+        participantB: "HogRider26",
+        scoreA: 1,
+        scoreB: 2,
+        winner: "HogRider26",
+        scheduledAt: "2026-12-10T18:00:00.000Z",
+        roomCode: "CR-CLAN-903",
+        status: "verified",
+      },
+    ],
+    standings: [
+      { rank: 1, participantName: "RoyalPekka", played: 4, wins: 4, losses: 0, points: 12 },
+      { rank: 2, participantName: "HogRider26", played: 4, wins: 3, losses: 1, points: 9 },
+      { rank: 3, participantName: "LogBaitKing", played: 3, wins: 2, losses: 1, points: 6 },
+    ],
+    createdAt: "2026-11-24T13:00:00.000Z",
+  },
+  {
+    id: "tour-cr-02",
+    slug: "clash-royale-triple-draft-cup",
+    title: "Grand Triple Draft Weekend Open",
+    gameSlug: "clash-royale",
+    gameName: "Clash Royale",
+    description:
+      "Open-entry Triple Draft bracket where tactical drafting skill decides the Arena Champion.",
+    format: "1v1",
+    bracketType: "double_elimination",
+    visibility: "public",
+    maxParticipants: 16,
+    registeredParticipants: ["RoyalPekka", "BanditDash", "LavaLoonPro"],
+    registrationDeadline: "2026-12-16T18:00:00.000Z",
+    startsAt: "2026-12-18T16:00:00.000Z",
+    prizeInfo: "Sponsored Emote Pack & Season Trophy",
+    rulesText: "Triple Draft Friendly Battle mode. Bo3 elimination.",
+    isFreeEntry: true,
+    organizerName: "Aurelius Vale",
+    status: "registration_open",
+    isApproved: true,
+    matches: [],
+    standings: [],
+    createdAt: "2026-11-27T14:00:00.000Z",
+  },
+];
+
+function migrateStoreV2(store: PlatformStore): { store: PlatformStore; changed: boolean } {
+  let changed = false;
+  if (!store.siteAssets) {
+    store.siteAssets = createDefaultSiteAssets();
+    changed = true;
+  }
+  if (!store.customGames) {
+    store.customGames = [];
+    changed = true;
+  }
+  if (!store.seededV2) {
+    const existingIds = new Set(store.tournaments.map((t) => t.id));
+    for (const t of V2_GAME_TOURNAMENTS) {
+      if (!existingIds.has(t.id)) {
+        store.tournaments.push(t);
+      }
+    }
+    store.seededV2 = true;
+    changed = true;
+  }
+  return { store, changed };
+}
 
 const DATA_DIR = process.env.VERCEL
   ? path.join("/tmp", "luckyarena-data")
@@ -11,6 +287,9 @@ const STORE_PATH = path.join(DATA_DIR, "luckyarena-store.json");
 
 function createInitialStore(): PlatformStore {
   return {
+    seededV2: true,
+    siteAssets: createDefaultSiteAssets(),
+    customGames: [],
     users: [
       {
         id: "usr-organizer-1",
@@ -391,6 +670,7 @@ function createInitialStore(): PlatformStore {
         standings: [],
         createdAt: "2026-11-26T11:00:00.000Z",
       },
+      ...V2_GAME_TOURNAMENTS,
     ],
     cocClans: [
       {
@@ -912,7 +1192,9 @@ export async function readStore(): Promise<PlatformStore> {
         .maybeSingle();
 
       if (!error && data?.payload) {
-        return data.payload as PlatformStore;
+        const { store, changed } = migrateStoreV2(data.payload as PlatformStore);
+        if (changed) await writeStore(store);
+        return store;
       }
 
       if (!error && !data) {
@@ -927,7 +1209,10 @@ export async function readStore(): Promise<PlatformStore> {
 
   try {
     const raw = await fs.readFile(STORE_PATH, "utf-8");
-    return JSON.parse(raw) as PlatformStore;
+    const parsed = JSON.parse(raw) as PlatformStore;
+    const { store, changed } = migrateStoreV2(parsed);
+    if (changed) await writeStore(store);
+    return store;
   } catch {
     const initial = createInitialStore();
     await writeStore(initial);

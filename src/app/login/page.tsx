@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -80,19 +80,19 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#101010] px-4 py-12">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#100F26] px-4 py-12">
       <BrandLogo className="mb-8" />
       <Card className="w-full max-w-md p-8">
-        <h1 className="font-display text-2xl font-semibold text-[#F5F0E8]">
+        <h1 className="font-display text-2xl font-semibold text-[#F5F5FF]">
           Sign In to LuckyArena
         </h1>
-        <p className="mt-1 text-xs text-[#929292]">
+        <p className="mt-1 text-xs text-[#A5A4C4]">
           Access your giveaways, Clash of Clans rosters, and tournament controls.
         </p>
 
         <form onSubmit={handleLogin} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="login-email" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="login-email" className="mb-1 block text-xs text-[#A5A4C4]">
               Email Address
             </label>
             <Input
@@ -107,12 +107,12 @@ export default function LoginPage() {
           </div>
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="login-pass" className="text-xs text-[#929292]">
+              <label htmlFor="login-pass" className="text-xs text-[#A5A4C4]">
                 Password
               </label>
               <Link
                 href="/forgot-password"
-                className="text-xs text-[#D4AF72] hover:underline"
+                className="text-xs text-[#A78BFA] hover:underline"
               >
                 Forgot password?
               </Link>
@@ -148,9 +148,9 @@ export default function LoginPage() {
           </Button>
         )}
 
-        <p className="mt-6 text-center text-xs text-[#929292]">
+        <p className="mt-6 text-center text-xs text-[#A5A4C4]">
           New to LuckyArena?{" "}
-          <Link href="/signup" className="text-[#D4AF72] hover:underline">
+          <Link href="/signup" className="text-[#A78BFA] hover:underline">
             Create an account
           </Link>
         </p>

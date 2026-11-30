@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -73,19 +73,19 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#101010] px-4 py-12">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#100F26] px-4 py-12">
       <BrandLogo className="mb-8" />
       <Card className="w-full max-w-md p-8">
-        <h1 className="font-display text-2xl font-semibold text-[#F5F0E8]">
+        <h1 className="font-display text-2xl font-semibold text-[#F5F5FF]">
           Create Your Account
         </h1>
-        <p className="mt-1 text-xs text-[#929292]">
+        <p className="mt-1 text-xs text-[#A5A4C4]">
           Join LuckyArena to host giveaways or compete in free-to-enter esports brackets.
         </p>
 
         <form onSubmit={handleSignUp} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="su-name" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="su-name" className="mb-1 block text-xs text-[#A5A4C4]">
               Display Name
             </label>
             <Input
@@ -98,7 +98,7 @@ export default function SignUpPage() {
             />
           </div>
           <div>
-            <label htmlFor="su-user" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="su-user" className="mb-1 block text-xs text-[#A5A4C4]">
               Username
             </label>
             <Input
@@ -111,7 +111,7 @@ export default function SignUpPage() {
             />
           </div>
           <div>
-            <label htmlFor="su-email" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="su-email" className="mb-1 block text-xs text-[#A5A4C4]">
               Email Address
             </label>
             <Input
@@ -124,7 +124,7 @@ export default function SignUpPage() {
             />
           </div>
           <div>
-            <label htmlFor="su-pass" className="mb-1 block text-xs text-[#929292]">
+            <label htmlFor="su-pass" className="mb-1 block text-xs text-[#A5A4C4]">
               Password (minimum 8 characters)
             </label>
             <Input
@@ -147,9 +147,9 @@ export default function SignUpPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-[#929292]">
+        <p className="mt-6 text-center text-xs text-[#A5A4C4]">
           Already have an account?{" "}
-          <Link href="/login" className="text-[#D4AF72] hover:underline">
+          <Link href="/login" className="text-[#A78BFA] hover:underline">
             Sign in
           </Link>
         </p>

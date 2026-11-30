@@ -3,8 +3,13 @@
 import React from "react";
 import {
   CheckCircle2,
+  Gamepad2,
+  ImageIcon,
+  PlusCircle,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Upload,
   Users,
   XCircle,
 } from "lucide-react";
@@ -15,8 +20,10 @@ import {
   Button,
   Card,
   ConfigNoticeBanner,
+  Input,
   Select,
   Skeleton,
+  Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { formatShortDate } from "@/lib/utils";
@@ -25,6 +32,8 @@ import type {
   CocClan,
   CocDispute,
   CocPlayer,
+  GameConfig,
+  SiteAssets,
   UserProfile,
   UserRole,
 } from "@/lib/types";
@@ -39,15 +48,47 @@ export default function AdminDashboardPage() {
   const [disputes, setDisputes] = React.useState<CocDispute[]>([]);
   const [auditLogs, setAuditLogs] = React.useState<AuditLogEntry[]>([]);
 
+  // Site Assets & Custom Games state
+  const [siteAssets, setSiteAssets] = React.useState<SiteAssets | null>(null);
+  const [games, setGames] = React.useState<GameConfig[]>([]);
+  const [heroUrl, setHeroUrl] = React.useState("");
+  const [heroHeadline, setHeroHeadline] = React.useState("");
+  const [heroSubtitle, setHeroSubtitle] = React.useState("");
+  const [gameUrlInputs, setGameUrlInputs] = React.useState<Record<string, string>>({});
+
+  // Custom Game form
+  const [customGameName, setCustomGameName] = React.useState("");
+  const [customGameTagline, setCustomGameTagline] = React.useState("");
+  const [customGameModes, setCustomGameModes] = React.useState("Solo · Squad · Custom");
+  const [customGameBanner, setCustomGameBanner] = React.useState("/images/games/other-games.jpg");
+  const [customGameDesc, setCustomGameDesc] = React.useState("");
+
   const loadAdmin = React.useCallback(() => {
-    fetch("/api/admin")
-      .then((r) => r.json())
-      .then((d) => {
+    Promise.all([
+      fetch("/api/admin").then((r) => r.json()),
+      fetch("/api/assets").then((r) => r.json()),
+    ])
+      .then(([d, a]) => {
         setUsers(d.users || []);
         setClans(d.clans || []);
         setPlayers(d.players || []);
         setDisputes(d.disputes || []);
         setAuditLogs(d.auditLogs || []);
+
+        if (a?.siteAssets) {
+          setSiteAssets(a.siteAssets);
+          setHeroUrl(a.siteAssets.heroBannerUrl || "");
+          setHeroHeadline(a.siteAssets.heroHeadline || "");
+          setHeroSubtitle(a.siteAssets.heroSubtitle || "");
+        }
+        if (Array.isArray(a?.games)) {
+          setGames(a.games);
+          const map: Record<string, string> = {};
+          for (const g of a.games as GameConfig[]) {
+            map[g.slug] = g.bannerUrl;
+          }
+          setGameUrlInputs(map);
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -73,19 +114,64 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const assetPatch = async (
+    payload: Record<string, unknown>,
+    message: string
+  ) => {
+    const res = await fetch("/api/assets", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast({ title: message, type: "success" });
+      loadAdmin();
+    } else {
+      toast({
+        title: "Asset update failed",
+        description: data.error,
+        type: "error",
+      });
+    }
+  };
+
+  const handleImageFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onLoaded: (dataUrl: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1_800_000) {
+      toast({
+        title: "Image too large",
+        description: "Please choose an image under 1.8 MB or paste an image URL.",
+        type: "error",
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onLoaded(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   if (!user || (user.role !== "admin" && user.role !== "organizer")) {
     return (
       <AppShell
-        title="Admin Panel"
-        subtitle="Role-protected governance and dispute adjudication"
+        title="Admin & Assets Console"
+        subtitle="Role-protected governance, artwork management, and dispute adjudication"
       >
         <Card className="p-8 text-center">
-          <ShieldAlert className="mx-auto h-10 w-10 text-[#D4AF72]" />
-          <h2 className="font-display mt-4 text-2xl font-semibold text-[#F5F0E8]">
+          <ShieldAlert className="mx-auto h-10 w-10 text-[#A78BFA]" />
+          <h2 className="font-display mt-4 text-2xl font-bold text-[#F5F5FF]">
             Admin or Organizer Access Required
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[#929292]">
-            Sign in with an administrator or organizer account (`admin@luckyarena.gg` or `organizer@luckyarena.gg`) to manage verifications and disputes.
+          <p className="mx-auto mt-2 max-w-md text-sm text-[#A5A4C4]">
+            Sign in with an administrator or organizer account (`admin@luckyarena.gg` or `organizer@luckyarena.gg`) to manage verifications, disputes, custom games, and site artwork.
           </p>
         </Card>
       </AppShell>
@@ -94,36 +180,323 @@ export default function AdminDashboardPage() {
 
   return (
     <AppShell
-      title="Admin & Integrity Console"
-      subtitle="Approve Clash of Clans rosters, adjudicate disputes, manage roles, and inspect audit logs"
+      title="Admin & Assets Console"
+      subtitle="Manage Hero & Game Artwork, add custom games, approve Clash of Clans rosters, and adjudicate disputes"
     >
       <ConfigNoticeBanner
         tone="compliance"
         title="Audit Trail Active"
-        message="Every clan verification, dispute resolution, match override, and giveaway draw is recorded in the immutable audit log."
+        message="Every clan verification, dispute resolution, artwork update, custom game addition, and giveaway draw is recorded in the immutable audit log."
       />
 
       {loading ? (
         <Skeleton className="h-64 w-full" />
       ) : (
         <div className="space-y-6">
+          {/* Replaceable Artwork & Hero Settings */}
+          <Card id="assets" className="border-[#6366F1]/45 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+                  <ImageIcon className="h-5 w-5 text-[#A78BFA]" />
+                  Hero Banner &amp; Game Artwork Manager
+                </h2>
+                <p className="mt-1 text-xs text-[#A5A4C4]">
+                  Replace homepage hero character artwork or customize per-game banners via image URL or file upload.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  assetPatch(
+                    { action: "reset_defaults" },
+                    "Reset all artworks to defaults"
+                  )
+                }
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Defaults
+              </Button>
+            </div>
+
+            <div className="mt-5 grid gap-6 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-7">
+                <div>
+                  <label htmlFor="hero-url" className="mb-1 block text-xs text-[#A5A4C4]">
+                    Hero Artwork Image URL (or upload below)
+                  </label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="hero-url"
+                      value={heroUrl}
+                      onChange={(e) => setHeroUrl(e.target.value)}
+                      placeholder="/images/hero-arena.jpg"
+                    />
+                    <label className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#302D55] bg-[#171632] px-3.5 text-xs font-semibold text-[#A78BFA] hover:border-[#6366F1]">
+                      <Upload className="h-3.5 w-3.5" />
+                      Upload File
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleImageFileUpload(e, (url) => setHeroUrl(url))
+                        }
+                      />
+                    </label>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {[
+                      { label: "Arena Heroes", url: "/images/hero-arena.jpg" },
+                      { label: "Supercell Clash", url: "/images/supercell-clash.jpg" },
+                      { label: "Trophy Stadium", url: "/images/arena-trophy.jpg" },
+                    ].map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => setHeroUrl(preset.url)}
+                        className="rounded-lg border border-[#302D55] bg-[#171632] px-2.5 py-1 text-[11px] text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
+                      >
+                        Preset: {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="hero-head" className="mb-1 block text-xs text-[#A5A4C4]">
+                    Hero Headline
+                  </label>
+                  <Input
+                    id="hero-head"
+                    value={heroHeadline}
+                    onChange={(e) => setHeroHeadline(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="hero-sub" className="mb-1 block text-xs text-[#A5A4C4]">
+                    Hero Subtitle
+                  </label>
+                  <Input
+                    id="hero-sub"
+                    value={heroSubtitle}
+                    onChange={(e) => setHeroSubtitle(e.target.value)}
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    assetPatch(
+                      {
+                        action: "update_hero",
+                        heroBannerUrl: heroUrl,
+                        heroHeadline,
+                        heroSubtitle,
+                      },
+                      "Homepage hero artwork updated"
+                    )
+                  }
+                >
+                  Save Hero Settings
+                </Button>
+              </div>
+
+              <div className="lg:col-span-5">
+                <p className="mb-2 text-xs text-[#A5A4C4]">Live Hero Preview</p>
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#302D55] bg-[#100F26]">
+                  <img
+                    src={heroUrl || siteAssets?.heroBannerUrl || "/images/hero-arena.jpg"}
+                    alt="Hero artwork preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Per-Game Artwork Grid */}
+            <div className="mt-7 border-t border-[#302D55] pt-6">
+              <h3 className="font-display text-base font-bold text-[#F5F5FF]">
+                Per-Game Banner &amp; Character Artwork
+              </h3>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {games.map((g) => (
+                  <div
+                    key={g.slug}
+                    className="flex flex-col justify-between rounded-2xl border border-[#302D55] bg-[#171632] p-4"
+                  >
+                    <div>
+                      <div className="aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#302D55] bg-[#100F26]">
+                        <img
+                          src={gameUrlInputs[g.slug] || g.bannerUrl}
+                          alt={g.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <p className="mt-3 text-sm font-bold text-[#F5F5FF]">
+                        {g.name}
+                      </p>
+                      <Input
+                        aria-label={`Banner URL for ${g.name}`}
+                        value={gameUrlInputs[g.slug] ?? g.bannerUrl}
+                        onChange={(e) =>
+                          setGameUrlInputs((prev) => ({
+                            ...prev,
+                            [g.slug]: e.target.value,
+                          }))
+                        }
+                        className="mt-2 h-9 text-xs"
+                      />
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <label className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#302D55] bg-[#1D1B3B] text-[11px] font-medium text-[#A78BFA] hover:border-[#6366F1]">
+                        <Upload className="h-3 w-3" />
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleImageFileUpload(e, (url) =>
+                              setGameUrlInputs((prev) => ({ ...prev, [g.slug]: url }))
+                            )
+                          }
+                        />
+                      </label>
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        onClick={() =>
+                          assetPatch(
+                            {
+                              action: "update_game_artwork",
+                              slug: g.slug,
+                              bannerUrl: gameUrlInputs[g.slug] || g.bannerUrl,
+                            },
+                            `Updated ${g.name} artwork`
+                          )
+                        }
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+
+          {/* Add Custom Game to Reusable Tournament Engine */}
+          <Card className="p-5 sm:p-6">
+            <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+              <Gamepad2 className="h-5 w-5 text-[#A78BFA]" />
+              Add Custom Game to Tournament Engine
+            </h2>
+            <p className="mt-1 text-xs text-[#A5A4C4]">
+              New games automatically appear in Explore More Games, All Games, and the Tournament Creator.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label htmlFor="cg-name" className="mb-1 block text-xs text-[#A5A4C4]">
+                  Game Name
+                </label>
+                <Input
+                  id="cg-name"
+                  value={customGameName}
+                  onChange={(e) => setCustomGameName(e.target.value)}
+                  placeholder="e.g. Rocket League"
+                />
+              </div>
+              <div>
+                <label htmlFor="cg-tag" className="mb-1 block text-xs text-[#A5A4C4]">
+                  Tagline
+                </label>
+                <Input
+                  id="cg-tag"
+                  value={customGameTagline}
+                  onChange={(e) => setCustomGameTagline(e.target.value)}
+                  placeholder="3v3 Soccar · 1v1 Duels"
+                />
+              </div>
+              <div>
+                <label htmlFor="cg-modes" className="mb-1 block text-xs text-[#A5A4C4]">
+                  Supported Modes
+                </label>
+                <Input
+                  id="cg-modes"
+                  value={customGameModes}
+                  onChange={(e) => setCustomGameModes(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="cg-banner" className="mb-1 block text-xs text-[#A5A4C4]">
+                  Banner Image URL
+                </label>
+                <Input
+                  id="cg-banner"
+                  value={customGameBanner}
+                  onChange={(e) => setCustomGameBanner(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label htmlFor="cg-desc" className="mb-1 block text-xs text-[#A5A4C4]">
+                  Description
+                </label>
+                <Textarea
+                  id="cg-desc"
+                  rows={2}
+                  value={customGameDesc}
+                  onChange={(e) => setCustomGameDesc(e.target.value)}
+                  placeholder="Short description for the game card..."
+                />
+              </div>
+              <div className="flex items-end">
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    if (!customGameName.trim()) {
+                      toast({ title: "Game name is required", type: "error" });
+                      return;
+                    }
+                    assetPatch(
+                      {
+                        action: "add_custom_game",
+                        name: customGameName,
+                        tagline: customGameTagline,
+                        modes: customGameModes,
+                        bannerUrl: customGameBanner,
+                        description: customGameDesc,
+                      },
+                      `Added ${customGameName} to LuckyArena`
+                    );
+                    setCustomGameName("");
+                    setCustomGameTagline("");
+                    setCustomGameDesc("");
+                  }}
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  Add Game
+                </Button>
+              </div>
+            </div>
+          </Card>
+
           {/* Clan & Player Approvals */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="p-6">
-              <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-                <ShieldCheck className="h-5 w-5 text-[#D4AF72]" />
+            <Card className="p-5 sm:p-6">
+              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+                <ShieldCheck className="h-5 w-5 text-[#A78BFA]" />
                 CoC Clan Verifications
               </h2>
               <div className="mt-4 space-y-3">
                 {clans.map((c) => (
                   <div
                     key={c.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#303030] bg-[#101010] p-3.5"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#302D55] bg-[#171632] p-3.5"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-[#F5F0E8]">
+                      <p className="text-sm font-semibold text-[#F5F5FF]">
                         {c.name}{" "}
-                        <span className="font-mono text-xs text-[#929292]">
+                        <span className="font-mono text-xs text-[#A5A4C4]">
                           {c.clanTag}
                         </span>
                       </p>
@@ -173,19 +546,19 @@ export default function AdminDashboardPage() {
             </Card>
 
             {/* Disputes */}
-            <Card className="p-6">
-              <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-                <ShieldAlert className="h-5 w-5 text-[#D4AF72]" />
+            <Card className="p-5 sm:p-6">
+              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+                <ShieldAlert className="h-5 w-5 text-[#A78BFA]" />
                 Match &amp; War Disputes ({disputes.length})
               </h2>
               <div className="mt-4 space-y-3">
                 {disputes.map((d) => (
                   <div
                     key={d.id}
-                    className="rounded-lg border border-[#303030] bg-[#101010] p-4"
+                    className="rounded-xl border border-[#302D55] bg-[#171632] p-4"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#D4AF72]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#A78BFA]">
                         {d.tournamentTitle}
                       </span>
                       <Badge
@@ -194,8 +567,8 @@ export default function AdminDashboardPage() {
                         {d.status}
                       </Badge>
                     </div>
-                    <p className="mt-1.5 text-xs text-[#F5F0E8]">{d.reason}</p>
-                    <p className="mt-1 text-[11px] text-[#929292]">
+                    <p className="mt-1.5 text-xs text-[#F5F5FF]">{d.reason}</p>
+                    <p className="mt-1 text-[11px] text-[#A5A4C4]">
                       Raised by: {d.raisedBy}
                     </p>
                     {d.status === "open" && (
@@ -241,22 +614,22 @@ export default function AdminDashboardPage() {
 
           {/* Player Verification & User Roles */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="p-6">
-              <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-                <Users className="h-5 w-5 text-[#D4AF72]" />
+            <Card className="p-5 sm:p-6">
+              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+                <Users className="h-5 w-5 text-[#A78BFA]" />
                 User Permissions &amp; Moderation
               </h2>
               <div className="mt-4 space-y-3">
                 {users.map((u) => (
                   <div
                     key={u.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#303030] bg-[#101010] p-3.5"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#302D55] bg-[#171632] p-3.5"
                   >
-                    <div>
-                      <p className="text-sm font-semibold text-[#F5F0E8]">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#F5F5FF]">
                         {u.displayName} (@{u.username})
                       </p>
-                      <p className="text-xs text-[#929292]">{u.email}</p>
+                      <p className="truncate text-xs text-[#A5A4C4]">{u.email}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Select
@@ -272,7 +645,7 @@ export default function AdminDashboardPage() {
                             `Updated ${u.username} role`
                           )
                         }
-                        className="h-8 w-32 text-xs"
+                        className="h-9 w-32 text-xs"
                       >
                         <option value="user">user</option>
                         <option value="organizer">organizer</option>
@@ -300,27 +673,27 @@ export default function AdminDashboardPage() {
               </div>
             </Card>
 
-            <Card className="p-6">
-              <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+            <Card className="p-5 sm:p-6">
+              <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
                 CoC Player Tag Verification
               </h2>
               <div className="mt-4 space-y-2.5">
                 {players.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-4 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#302D55] bg-[#171632] px-4 py-2.5"
                   >
                     <div>
-                      <span className="text-sm font-medium text-[#F5F0E8]">
+                      <span className="text-sm font-medium text-[#F5F5FF]">
                         {p.inGameName}
                       </span>
-                      <span className="ml-2 font-mono text-xs text-[#929292]">
+                      <span className="ml-2 font-mono text-xs text-[#A5A4C4]">
                         {p.playerTag} · TH{p.townHallLevel}
                       </span>
                     </div>
                     <Button
                       size="sm"
-                      variant={p.isVerified ? "outline" : "gold"}
+                      variant={p.isVerified ? "outline" : "primary"}
                       onClick={() =>
                         adminPatch(
                           {
@@ -340,14 +713,19 @@ export default function AdminDashboardPage() {
             </Card>
           </div>
 
-          {/* Audit Logs */}
-          <Card className="p-6">
-            <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+          {/* Audit Logs (Responsive horizontal scroll + accessible region) */}
+          <Card className="p-5 sm:p-6">
+            <h2 className="font-display text-lg font-bold text-[#F5F5FF]">
               System Audit Logs
             </h2>
-            <div className="mt-4 max-h-80 overflow-y-auto rounded-lg border border-[#303030]">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 border-b border-[#303030] bg-[#141414] text-[#929292] uppercase">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="System Audit Logs"
+              className="mt-4 max-h-80 overflow-auto rounded-xl border border-[#302D55]"
+            >
+              <table className="w-full min-w-[540px] text-left text-xs">
+                <thead className="sticky top-0 border-b border-[#302D55] bg-[#171632] text-[#A5A4C4] uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-3">
                       Time
@@ -363,19 +741,19 @@ export default function AdminDashboardPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#303030] bg-[#101010]">
+                <tbody className="divide-y divide-[#302D55] bg-[#100F26]">
                   {auditLogs.map((log) => (
                     <tr key={log.id}>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-[#929292]">
+                      <td className="tabular-nums px-4 py-2.5 whitespace-nowrap text-[#A5A4C4]">
                         {formatShortDate(log.createdAt)}
                       </td>
-                      <td className="px-4 py-2.5 font-medium text-[#F5F0E8]">
+                      <td className="px-4 py-2.5 font-medium text-[#F5F5FF]">
                         {log.actor}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[#D4AF72]">
+                      <td className="px-4 py-2.5 font-mono text-[#A78BFA]">
                         {log.action}
                       </td>
-                      <td className="px-4 py-2.5 text-[#929292]">
+                      <td className="px-4 py-2.5 text-[#A5A4C4]">
                         {log.summary}
                       </td>
                     </tr>

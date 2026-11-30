@@ -339,8 +339,8 @@ export default function YouTubeGiveawayPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-              <YoutubeIcon className="h-5 w-5 text-[#D4AF72]" />
+            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+              <YoutubeIcon className="h-5 w-5 text-[#A78BFA]" />
               1. Source Video &amp; Giveaway Details
             </h2>
             {parsedVideoId ? (
@@ -354,7 +354,7 @@ export default function YouTubeGiveawayPage() {
             <div>
               <label
                 htmlFor="yt-url"
-                className="mb-1.5 block text-xs font-medium text-[#929292]"
+                className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
               >
                 YouTube Video URL or 11-Character ID
               </label>
@@ -379,7 +379,7 @@ export default function YouTubeGiveawayPage() {
                 </Button>
               </div>
               {videoChannel && (
-                <p className="mt-1.5 text-xs text-[#D4AF72]">
+                <p className="mt-1.5 text-xs text-[#A78BFA]">
                   Channel: {videoChannel}
                 </p>
               )}
@@ -389,7 +389,7 @@ export default function YouTubeGiveawayPage() {
               <div>
                 <label
                   htmlFor="yt-title"
-                  className="mb-1.5 block text-xs font-medium text-[#929292]"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
                 >
                   Giveaway Campaign Title
                 </label>
@@ -402,7 +402,7 @@ export default function YouTubeGiveawayPage() {
               <div>
                 <label
                   htmlFor="yt-prize"
-                  className="mb-1.5 block text-xs font-medium text-[#929292]"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
                 >
                   Prize Description
                 </label>
@@ -414,7 +414,7 @@ export default function YouTubeGiveawayPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-[#303030] pt-4">
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-[#302D55] pt-4">
               <Button variant="outline" size="sm" onClick={handleLoadSample}>
                 <Sparkles className="h-3.5 w-3.5" />
                 Load Sample Dataset
@@ -427,7 +427,7 @@ export default function YouTubeGiveawayPage() {
                 <Upload className="h-3.5 w-3.5" />
                 Import CSV / Bulk Comments
               </Button>
-              <span className="ml-auto flex items-center gap-3 text-xs text-[#929292]">
+              <span className="ml-auto flex items-center gap-3 text-xs text-[#A5A4C4]">
                 {nextPageToken && (
                   <Button
                     size="sm"
@@ -443,17 +443,17 @@ export default function YouTubeGiveawayPage() {
                 )}
                 <span>
                   Imported:{" "}
-                  <strong className="text-[#F5F0E8]">{comments.length}</strong>{" "}
+                  <strong className="text-[#F5F5FF]">{comments.length}</strong>{" "}
                   comments
                 </span>
               </span>
             </div>
 
             {showCsvBox && (
-              <div className="space-y-2 rounded-lg border border-[#303030] bg-[#101010] p-4">
+              <div className="space-y-2 rounded-lg border border-[#302D55] bg-[#100F26] p-4">
                 <label
                   htmlFor="yt-csv"
-                  className="block text-xs font-medium text-[#929292]"
+                  className="block text-xs font-medium text-[#A5A4C4]"
                 >
                   Paste one participant per line (`@username, comment text`)
                 </label>
@@ -475,8 +475,8 @@ export default function YouTubeGiveawayPage() {
         {/* Step 2: Eligibility Filters & Draw Controls */}
         <Card className="flex flex-col justify-between p-6">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-              <Filter className="h-5 w-5 text-[#D4AF72]" aria-hidden="true" />
+            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+              <Filter className="h-5 w-5 text-[#A78BFA]" aria-hidden="true" />
               2. Filters &amp; RNG Rules
             </h2>
 
@@ -484,7 +484,7 @@ export default function YouTubeGiveawayPage() {
               <div>
                 <label
                   htmlFor="yt-keyword"
-                  className="mb-1.5 block text-xs font-medium text-[#929292]"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
                 >
                   Required Keyword / Hashtag (Optional)
                 </label>
@@ -499,7 +499,7 @@ export default function YouTubeGiveawayPage() {
               <div>
                 <label
                   htmlFor="yt-winners"
-                  className="mb-1.5 block text-xs font-medium text-[#929292]"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
                 >
                   Number of Winners
                 </label>
@@ -513,32 +513,32 @@ export default function YouTubeGiveawayPage() {
                 />
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-3.5 py-2.5 text-xs">
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs">
                 <span>Remove Duplicate Users</span>
                 <input
                   type="checkbox"
                   checked={deduplicateUsers}
                   onChange={(e) => setDeduplicateUsers(e.target.checked)}
-                  className="accent-[#D4AF72]"
+                  className="accent-[#A78BFA]"
                 />
               </label>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-3.5 py-2.5 text-xs">
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs">
                 <span>Exclude Previous Winners</span>
                 <input
                   type="checkbox"
                   checked={excludePreviousWinners}
                   onChange={(e) => setExcludePreviousWinners(e.target.checked)}
-                  className="accent-[#D4AF72]"
+                  className="accent-[#A78BFA]"
                 />
               </label>
             </div>
           </div>
 
-          <div className="mt-6 border-t border-[#303030] pt-4">
+          <div className="mt-6 border-t border-[#302D55] pt-4">
             <div className="mb-3 flex items-center justify-between text-xs">
-              <span className="text-[#929292]">Eligible Pool</span>
-              <span className="font-semibold text-[#D4AF72]">
+              <span className="text-[#A5A4C4]">Eligible Pool</span>
+              <span className="font-semibold text-[#A78BFA]">
                 {filteredPreview.length} / {comments.length}
               </span>
             </div>
@@ -566,15 +566,15 @@ export default function YouTubeGiveawayPage() {
 
       {/* Animated Winner Reveal Stage */}
       {drawing && (
-        <Card className="border-[#D4AF72]/60 bg-[#141414] p-10 text-center">
-          <p className="text-xs font-semibold tracking-[0.22em] text-[#D4AF72] uppercase">
+        <Card className="border-[#A78BFA]/60 bg-[#171632] p-10 text-center">
+          <p className="text-xs font-semibold tracking-[0.22em] text-[#A78BFA] uppercase">
             Server-Side Cryptographic Selection
           </p>
           <motion.p
             key={rollingName}
             initial={{ opacity: 0.4, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="font-display mt-3 text-4xl font-semibold text-[#F5F0E8]"
+            className="font-display mt-3 text-4xl font-semibold text-[#F5F5FF]"
           >
             {rollingName || "Shuffling Pool..."}
           </motion.p>
@@ -587,10 +587,10 @@ export default function YouTubeGiveawayPage() {
       <Card className="p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+            <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
               Eligible Comment Pool ({filteredPreview.length})
             </h2>
-            <p className="text-xs text-[#929292]">
+            <p className="text-xs text-[#A5A4C4]">
               Source: {dataSource.replace("_", " ")} · Deduplication{" "}
               {deduplicateUsers ? "enabled" : "off"}
             </p>
@@ -618,9 +618,9 @@ export default function YouTubeGiveawayPage() {
               }
             />
           ) : (
-            <div className="max-h-96 overflow-y-auto rounded-lg border border-[#303030]">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 border-b border-[#303030] bg-[#141414] text-xs text-[#929292] uppercase">
+            <div className="max-h-96 overflow-auto rounded-xl border border-[#302D55]">
+              <table className="w-full min-w-[440px] text-left text-sm">
+                <thead className="sticky top-0 border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-3">
                       Username
@@ -633,13 +633,13 @@ export default function YouTubeGiveawayPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#303030] bg-[#101010]">
+                <tbody className="divide-y divide-[#302D55] bg-[#100F26]">
                   {filteredPreview.map((c) => (
-                    <tr key={c.id} className="hover:bg-[#191919]/60">
-                      <td className="px-4 py-3 font-medium text-[#F5F0E8]">
+                    <tr key={c.id} className="hover:bg-[#1D1B3B]/60">
+                      <td className="px-4 py-3 font-medium text-[#F5F5FF]">
                         {c.username}
                       </td>
-                      <td className="px-4 py-3 text-[#929292]">
+                      <td className="px-4 py-3 text-[#A5A4C4]">
                         {c.commentText}
                       </td>
                       <td className="px-4 py-3 text-right">

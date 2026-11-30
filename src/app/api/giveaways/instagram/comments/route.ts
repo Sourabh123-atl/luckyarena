@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getIntegrationStatus } from "@/lib/env";
+import { extractInstagramShortcode } from "@/lib/utils";
 import { IG_TOKEN_COOKIE } from "@/app/api/auth/instagram/callback/route";
 
 export async function GET() {
@@ -13,7 +14,7 @@ export async function GET() {
       configured: false,
       connected: false,
       message:
-        "META_APP_ID and META_APP_SECRET are not configured. Official Instagram comment retrieval requires Meta OAuth for eligible Professional (Creator/Business) accounts. Use CSV upload or manual participant import as fallback.",
+        "META_APP_ID and META_APP_SECRET are not configured on this server. Add Meta OAuth credentials for Instagram Professional accounts to fetch live comments from a post link, or test using the Sample Dataset / Quick Paste option.",
     });
   }
 
@@ -36,7 +37,22 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const mediaId = String(body?.mediaId || "").trim();
+    const rawUrl = String(body?.url || "").trim();
+    const directMediaId = String(body?.mediaId || "").trim();
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 3)), 5);
+    const initialAfter = body?.after ? String(body.after) : undefined;
+
+    const shortcode = rawUrl ? extractInstagramShortcode(rawUrl) : null;
+    if (rawUrl && !shortcode && !directMediaId) {
+      return NextResponse.json(
+        {
+          error:
+            "Please enter a valid Instagram Post or Reel URL (e.g. https://www.instagram.com/p/... or /reel/...).",
+        },
+        { status: 400 }
+      );
+    }
+
     const cookieStore = await cookies();
     const accessToken =
       String(body?.accessToken || "").trim() ||
@@ -46,56 +62,157 @@ export async function POST(request: Request) {
     if (!process.env.META_APP_ID || !process.env.META_APP_SECRET) {
       return NextResponse.json({
         configured: false,
+        shortcode,
         message:
-          "Meta Graph API credentials are not configured on the server. Import comments via CSV or manual entry below.",
+          "META_APP_ID and META_APP_SECRET are not configured on this server. Configure Meta OAuth to fetch live comments for this Instagram URL, or load a Sample Dataset / Paste comments below.",
       });
     }
 
-    if (!mediaId || !accessToken) {
+    if (!accessToken) {
+      return NextResponse.json({
+        configured: true,
+        needsOAuth: true,
+        shortcode,
+        message:
+          "Connect your Instagram Professional (Creator/Business) account via Meta OAuth first so LuckyArena can resolve this post link via the official Graph API.",
+      });
+    }
+
+    let resolvedMediaId = directMediaId;
+    let postCaption: string | undefined;
+    let postPermalink: string | undefined;
+    let igUsername: string | undefined;
+
+    // Resolve Instagram post/reel link shortcode to authorized Graph API media ID
+    if (!resolvedMediaId && shortcode) {
+      const pagesRes = await fetch(
+        `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(
+          accessToken
+        )}`,
+        { cache: "no-store" }
+      );
+      const pagesData = await pagesRes.json();
+      const igAccount = (pagesData.data || []).find(
+        (p: { instagram_business_account?: { id: string; username?: string } }) =>
+          p.instagram_business_account?.id
+      )?.instagram_business_account;
+
+      if (!igAccount?.id) {
+        return NextResponse.json(
+          {
+            configured: true,
+            error:
+              "No Instagram Professional account linked to your Facebook Page was found.",
+          },
+          { status: 400 }
+        );
+      }
+      igUsername = igAccount.username ? `@${igAccount.username}` : undefined;
+
+      const mediaRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(
+          igAccount.id
+        )}/media?fields=id,caption,permalink,shortcode&limit=50&access_token=${encodeURIComponent(
+          accessToken
+        )}`,
+        { cache: "no-store" }
+      );
+      const mediaData = await mediaRes.json();
+      const matched = (mediaData.data || []).find(
+        (m: { id: string; shortcode?: string; permalink?: string }) =>
+          m.shortcode === shortcode ||
+          (m.permalink && m.permalink.includes(shortcode))
+      );
+
+      if (!matched) {
+        return NextResponse.json(
+          {
+            configured: true,
+            error: `Post "${shortcode}" was not found among the recent posts on your connected Professional account (${igUsername || "Instagram"}). Only authorized media owned by your connected account can be queried via the official Graph API.`,
+          },
+          { status: 404 }
+        );
+      }
+      resolvedMediaId = matched.id;
+      postCaption = matched.caption;
+      postPermalink = matched.permalink;
+    }
+
+    if (!resolvedMediaId) {
       return NextResponse.json(
         {
           configured: true,
-          error:
-            "Connect your Instagram Professional account via Meta OAuth and select a post first.",
+          error: "Enter an Instagram Post/Reel URL or select an authorized post.",
         },
         { status: 400 }
       );
     }
 
-    const res = await fetch(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(
-        mediaId
-      )}/comments?fields=id,text,username,timestamp&limit=100&access_token=${encodeURIComponent(
-        accessToken
-      )}`,
-      { cache: "no-store" }
-    );
+    const comments: Array<{
+      id: string;
+      externalCommentId: string;
+      username: string;
+      commentText: string;
+      commentedAt: string;
+    }> = [];
+    let afterCursor = initialAfter;
+    let pagesFetched = 0;
 
-    if (!res.ok) {
-      const errText = await res.text();
-      return NextResponse.json(
-        {
-          configured: true,
-          error: `Instagram Graph API error (${res.status}): ${errText.slice(0, 180)}`,
-        },
-        { status: 502 }
+    while (pagesFetched < maxPages) {
+      const params = new URLSearchParams({
+        fields: "id,text,username,timestamp",
+        limit: "100",
+        access_token: accessToken,
+      });
+      if (afterCursor) params.set("after", afterCursor);
+
+      const res = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(
+          resolvedMediaId
+        )}/comments?${params.toString()}`,
+        { cache: "no-store" }
       );
-    }
 
-    const data = await res.json();
-    const comments = (data.data || []).map(
-      (c: { id: string; username?: string; text?: string; timestamp?: string }) => ({
-        id: c.id,
-        externalCommentId: c.id,
-        username: c.username ? `@${c.username}` : "@instagram_user",
-        commentText: c.text || "",
-        commentedAt: c.timestamp || new Date().toISOString(),
-      })
-    );
+      if (!res.ok) {
+        const errText = await res.text();
+        return NextResponse.json(
+          {
+            configured: true,
+            error: `Instagram Graph API error (${res.status}): ${errText.slice(0, 180)}`,
+          },
+          { status: 502 }
+        );
+      }
+
+      const data = await res.json();
+      for (const c of data.data || []) {
+        comments.push({
+          id: c.id,
+          externalCommentId: c.id,
+          username: c.username ? `@${c.username}` : "@instagram_user",
+          commentText: c.text || "",
+          commentedAt: c.timestamp || new Date().toISOString(),
+        });
+      }
+
+      pagesFetched += 1;
+      afterCursor = data.paging?.cursors?.after;
+      if (!data.paging?.next || !afterCursor) {
+        afterCursor = undefined;
+        break;
+      }
+    }
 
     return NextResponse.json({
       configured: true,
+      shortcode,
+      mediaId: resolvedMediaId,
+      postCaption,
+      postPermalink,
+      igUsername,
       comments,
+      hasMorePages: Boolean(afterCursor),
+      nextCursor: afterCursor || null,
       dataSource: "official_api",
     });
   } catch (err) {

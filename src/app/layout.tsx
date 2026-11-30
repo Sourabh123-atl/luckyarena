@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/components/auth/auth-context";
@@ -10,8 +10,8 @@ const inter = Inter({
   display: "swap",
 });
 
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
   display: "swap",
@@ -19,23 +19,23 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: {
-    default: "LuckyArena | Giveaways, Comment Pickers & Esports Tournaments",
+    default: "LuckyArena | Gaming Giveaways, Comment Pickers & Esports Tournaments",
     template: "%s | LuckyArena",
   },
   description:
-    "All-in-one creator giveaway management, cryptographically fair YouTube & Instagram comment pickers, and multi-game esports tournaments featuring Clash of Clans.",
+    "Discover giveaways, compete in Clash of Clans, Brawl Stars, Hay Day, Clash Royale & multi-game tournaments, and join gaming communities.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${playfair.variable} h-full antialiased dark`}
+      className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased dark`}
     >
-      <body className="min-h-full flex flex-col bg-[#101010] text-[#F5F0E8] selection:bg-[#D4AF72]/30 selection:text-[#F5F0E8]">
+      <body className="min-h-full flex flex-col bg-[#100F26] text-[#F5F5FF] selection:bg-[#6366F1]/35 selection:text-[#F5F5FF]">
         <a
           href="#main-content"
-          className="visually-hidden fixed top-3 left-3 z-50 rounded-md bg-[#D4AF72] px-4 py-2 text-sm font-semibold text-[#101010]"
+          className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#6366F1] px-4 py-2 text-sm font-semibold text-[#F5F5FF]"
         >
           Skip to main content
         </a>

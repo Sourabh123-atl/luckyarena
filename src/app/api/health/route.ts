@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createDefaultSiteAssets, getMergedGames } from "@/lib/games";
 import { getIntegrationStatus } from "@/lib/env";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readStore } from "@/lib/store";
@@ -6,6 +7,8 @@ import { readStore } from "@/lib/store";
 export async function GET() {
   const integrations = getIntegrationStatus();
   const store = await readStore();
+  const siteAssets = store.siteAssets || createDefaultSiteAssets();
+  const games = getMergedGames(siteAssets, store.customGames || []);
 
   let supabaseDbConnected = false;
   const admin = getSupabaseAdminClient();
@@ -30,6 +33,8 @@ export async function GET() {
       ...integrations,
       supabaseDbConnected,
     },
+    siteAssets,
+    games,
     stats: {
       totalGiveaways: store.giveawayDraws.length,
       totalTournaments: store.tournaments.length + store.cocTournaments.length,

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { CheckCircle2, Crown } from "lucide-react";
@@ -70,27 +70,27 @@ export default function PlansPage() {
           <Card
             key={plan.name}
             className={`flex flex-col justify-between p-7 ${
-              plan.highlighted ? "border-[#D4AF72]" : ""
+              plan.highlighted ? "border-[#A78BFA]" : ""
             }`}
           >
             <div>
               <div className="flex items-center justify-between">
-                <Crown className="h-5 w-5 text-[#D4AF72]" aria-hidden="true" />
+                <Crown className="h-5 w-5 text-[#A78BFA]" aria-hidden="true" />
                 {plan.highlighted && <Badge>Recommended</Badge>}
               </div>
-              <h2 className="font-display mt-4 text-2xl font-semibold text-[#F5F0E8]">
+              <h2 className="font-display mt-4 text-2xl font-semibold text-[#F5F5FF]">
                 {plan.name}
               </h2>
-              <p className="font-display mt-2 text-3xl font-semibold text-[#D4AF72]">
+              <p className="font-display mt-2 text-3xl font-semibold text-[#A78BFA]">
                 {plan.price}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-[#929292]">
+              <p className="mt-2 text-xs leading-relaxed text-[#A5A4C4]">
                 {plan.desc}
               </p>
-              <ul className="mt-6 space-y-2.5 text-xs text-[#F5F0E8]">
+              <ul className="mt-6 space-y-2.5 text-xs text-[#F5F5FF]">
                 {plan.features.map((f) => (
                   <li key={f} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4AF72]" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A78BFA]" />
                     <span>{f}</span>
                   </li>
                 ))}

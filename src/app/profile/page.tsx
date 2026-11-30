@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -110,14 +110,14 @@ export default function ProfileSettingsPage() {
         <Card className="p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#D4AF72]/60 bg-[#101010] font-display text-xl font-semibold text-[#D4AF72]">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#A78BFA]/60 bg-[#100F26] font-display text-xl font-semibold text-[#A78BFA]">
                 {(user?.displayName || "LA").slice(0, 2).toUpperCase()}
               </div>
               <div>
-                <h2 className="font-display text-xl font-semibold text-[#F5F0E8]">
+                <h2 className="font-display text-xl font-semibold text-[#F5F5FF]">
                   {user?.displayName || "Guest Visitor"}
                 </h2>
-                <p className="text-xs text-[#929292]">
+                <p className="text-xs text-[#A5A4C4]">
                   @{user?.username || "guest"} · {user?.email || "Not signed in"}
                 </p>
               </div>
@@ -127,7 +127,7 @@ export default function ProfileSettingsPage() {
 
           <form onSubmit={handleSave} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="prof-name" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="prof-name" className="mb-1 block text-xs text-[#A5A4C4]">
                 Display Name
               </label>
               <Input
@@ -137,7 +137,7 @@ export default function ProfileSettingsPage() {
               />
             </div>
             <div>
-              <label htmlFor="prof-bio" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="prof-bio" className="mb-1 block text-xs text-[#A5A4C4]">
                 Creator / Player Bio
               </label>
               <Textarea
@@ -166,7 +166,7 @@ export default function ProfileSettingsPage() {
               ) : (
                 <Link
                   href="/login"
-                  className="inline-flex h-10 items-center rounded-md border border-[#303030] px-4 text-sm text-[#D4AF72] hover:border-[#D4AF72]"
+                  className="inline-flex h-10 items-center rounded-md border border-[#302D55] px-4 text-sm text-[#A78BFA] hover:border-[#A78BFA]"
                 >
                   Sign In
                 </Link>
@@ -177,29 +177,29 @@ export default function ProfileSettingsPage() {
 
         {/* Connected Accounts */}
         <Card className="p-6">
-          <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-            <User className="h-4 w-4 text-[#D4AF72]" />
+          <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+            <User className="h-4 w-4 text-[#A78BFA]" />
             Connected Accounts
           </h2>
           <div className="mt-4 space-y-3">
             {accounts.map((acc) => (
               <div
                 key={acc.id}
-                className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] p-3"
+                className="flex items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] p-3"
               >
                 <div className="flex items-center gap-3">
                   {acc.platform === "youtube" ? (
-                    <YoutubeIcon className="h-4 w-4 text-[#D4AF72]" />
+                    <YoutubeIcon className="h-4 w-4 text-[#A78BFA]" />
                   ) : acc.platform === "instagram" ? (
-                    <InstagramIcon className="h-4 w-4 text-[#D4AF72]" />
+                    <InstagramIcon className="h-4 w-4 text-[#A78BFA]" />
                   ) : (
-                    <Shield className="h-4 w-4 text-[#D4AF72]" />
+                    <Shield className="h-4 w-4 text-[#A78BFA]" />
                   )}
                   <div>
-                    <p className="text-xs font-semibold text-[#F5F0E8] uppercase">
+                    <p className="text-xs font-semibold text-[#F5F5FF] uppercase">
                       {acc.platform}
                     </p>
-                    <p className="text-[11px] text-[#929292]">{acc.handle}</p>
+                    <p className="text-[11px] text-[#A5A4C4]">{acc.handle}</p>
                   </div>
                 </div>
                 <Badge variant="success">Connected</Badge>
@@ -207,7 +207,7 @@ export default function ProfileSettingsPage() {
             ))}
           </div>
 
-          <div className="mt-5 space-y-2.5 border-t border-[#303030] pt-4">
+          <div className="mt-5 space-y-2.5 border-t border-[#302D55] pt-4">
             <div className="flex gap-2">
               <Input
                 aria-label="YouTube channel handle"
@@ -245,7 +245,7 @@ export default function ProfileSettingsPage() {
       {/* History */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
-          <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+          <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
             Giveaway History
           </h2>
           <div className="mt-4 space-y-2.5">
@@ -253,13 +253,13 @@ export default function ProfileSettingsPage() {
               <Link
                 key={d.id}
                 href={`/winners/${d.id}`}
-                className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-4 py-3 hover:border-[#D4AF72]/50"
+                className="flex items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-4 py-3 hover:border-[#A78BFA]/50"
               >
                 <div>
-                  <p className="text-sm font-medium text-[#F5F0E8]">
+                  <p className="text-sm font-medium text-[#F5F5FF]">
                     {d.giveawayTitle}
                   </p>
-                  <p className="text-xs text-[#929292]">
+                  <p className="text-xs text-[#A5A4C4]">
                     Winner: {d.winners.map((w) => w.username).join(", ")}
                   </p>
                 </div>
@@ -270,8 +270,8 @@ export default function ProfileSettingsPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F0E8]">
-            <Trophy className="h-4 w-4 text-[#D4AF72]" />
+          <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+            <Trophy className="h-4 w-4 text-[#A78BFA]" />
             Tournament History
           </h2>
           <div className="mt-4 space-y-2.5">
@@ -279,11 +279,11 @@ export default function ProfileSettingsPage() {
               <Link
                 key={t.id}
                 href={`/tournaments/${t.id}`}
-                className="flex items-center justify-between rounded-lg border border-[#303030] bg-[#101010] px-4 py-3 hover:border-[#D4AF72]/50"
+                className="flex items-center justify-between rounded-lg border border-[#302D55] bg-[#100F26] px-4 py-3 hover:border-[#A78BFA]/50"
               >
                 <div>
-                  <p className="text-sm font-medium text-[#F5F0E8]">{t.title}</p>
-                  <p className="text-xs text-[#929292]">
+                  <p className="text-sm font-medium text-[#F5F5FF]">{t.title}</p>
+                  <p className="text-xs text-[#A5A4C4]">
                     {t.gameName} · {t.format.toUpperCase()}
                   </p>
                 </div>

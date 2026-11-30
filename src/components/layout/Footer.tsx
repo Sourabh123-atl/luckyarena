@@ -3,119 +3,136 @@ import { BrandLogo } from "./BrandLogo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-[#303030] bg-[#101010] pt-14 pb-10">
+    <footer className="border-t border-[#302D55] bg-[#100F26] pt-14 pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-4">
-          <div className="md:col-span-1">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
             <BrandLogo />
-            <p className="mt-4 text-xs leading-relaxed text-[#929292]">
-              Your Luck. Your Arena. Your Moment. Built for transparent creator
-              giveaways and structured esports competition.
+            <p className="mt-4 text-xs leading-relaxed text-[#A5A4C4]">
+              Your Luck. Your Arena. Your Moment. Discover giveaways, compete in
+              tournaments, and join vibrant gaming communities with cryptographically
+              verifiable fairness.
             </p>
           </div>
 
           <div>
-            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#D4AF72] uppercase">
-              Giveaways
+            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#A78BFA] uppercase">
+              Games &amp; Tournaments
             </h2>
-            <ul className="mt-3 space-y-2 text-sm text-[#929292]">
+            <ul className="mt-3 space-y-2 text-sm text-[#A5A4C4]">
               <li>
-                <Link href="/giveaways/youtube" className="hover:text-[#F5F0E8]">
+                <Link href="/coc" className="transition-colors hover:text-[#F5F5FF]">
+                  Clash of Clans (Flagship)
+                </Link>
+              </li>
+              <li>
+                <Link href="/games/brawl-stars" className="transition-colors hover:text-[#F5F5FF]">
+                  Brawl Stars
+                </Link>
+              </li>
+              <li>
+                <Link href="/games/hay-day" className="transition-colors hover:text-[#F5F5FF]">
+                  Hay Day
+                </Link>
+              </li>
+              <li>
+                <Link href="/games/clash-royale" className="transition-colors hover:text-[#F5F5FF]">
+                  Clash Royale
+                </Link>
+              </li>
+              <li>
+                <Link href="/tournaments" className="transition-colors hover:text-[#F5F5FF]">
+                  All Tournaments &amp; Games
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#A78BFA] uppercase">
+              Giveaways &amp; Pickers
+            </h2>
+            <ul className="mt-3 space-y-2 text-sm text-[#A5A4C4]">
+              <li>
+                <Link href="/giveaways/youtube" className="transition-colors hover:text-[#F5F5FF]">
                   YouTube Comment Picker
                 </Link>
               </li>
               <li>
-                <Link href="/giveaways/instagram" className="hover:text-[#F5F0E8]">
+                <Link href="/giveaways/instagram" className="transition-colors hover:text-[#F5F5FF]">
                   Instagram Comment Picker
                 </Link>
               </li>
               <li>
-                <Link href="/giveaways/manual" className="hover:text-[#F5F0E8]">
-                  Manual & CSV Draw
+                <Link href="/giveaways/tiktok" className="transition-colors hover:text-[#F5F5FF]">
+                  TikTok &amp; Facebook Pickers
                 </Link>
               </li>
               <li>
-                <Link href="/giveaways/history" className="hover:text-[#F5F0E8]">
-                  Winner Certificates
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#D4AF72] uppercase">
-              Esports Arena
-            </h2>
-            <ul className="mt-3 space-y-2 text-sm text-[#929292]">
-              <li>
-                <Link href="/coc" className="hover:text-[#F5F0E8]">
-                  Clash of Clans Flagship
+                <Link href="/giveaways/manual" className="transition-colors hover:text-[#F5F5FF]">
+                  Manual Entry Picker
                 </Link>
               </li>
               <li>
-                <Link href="/tournaments" className="hover:text-[#F5F0E8]">
-                  BGMI, Free Fire & Valorant
-                </Link>
-              </li>
-              <li>
-                <Link href="/brackets" className="hover:text-[#F5F0E8]">
-                  Live Match Brackets
-                </Link>
-              </li>
-              <li>
-                <Link href="/leaderboard" className="hover:text-[#F5F0E8]">
-                  Global Leaderboards
+                <Link href="/giveaways/history" className="transition-colors hover:text-[#F5F5FF]">
+                  Winner History &amp; Reveals
                 </Link>
               </li>
             </ul>
           </div>
 
           <div>
-            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#D4AF72] uppercase">
-              Platform & Governance
+            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#A78BFA] uppercase">
+              Company &amp; Legal
             </h2>
-            <ul className="mt-3 space-y-2 text-sm text-[#929292]">
+            <ul className="mt-3 space-y-2 text-sm text-[#A5A4C4]">
               <li>
-                <Link href="/plans" className="hover:text-[#F5F0E8]">
-                  Organizer Subscriptions
+                <Link href="/about" className="transition-colors hover:text-[#F5F5FF]">
+                  About LuckyArena
                 </Link>
               </li>
               <li>
-                <Link href="/admin" className="hover:text-[#F5F0E8]">
-                  Integrity & Admin Panel
+                <Link href="/community" className="transition-colors hover:text-[#F5F5FF]">
+                  Community &amp; Teams
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="hover:text-[#F5F0E8]">
-                  About & Compliance
+                <Link href="/contact" className="transition-colors hover:text-[#F5F5FF]">
+                  Contact
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-[#F5F0E8]">
-                  Contact Support
+                <Link href="/privacy" className="transition-colors hover:text-[#F5F5FF]">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="transition-colors hover:text-[#F5F5FF]">
+                  Terms of Service
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="gold-rule my-8" />
+        <div className="arena-divider my-8" />
 
-        <div className="space-y-2 text-[11px] leading-relaxed text-[#929292]">
+        <div className="space-y-2 text-[11px] leading-relaxed text-[#A5A4C4]">
           <p>
-            <strong className="text-[#F5F0E8]">
-              Independent Fan-Platform & Compliance Notice:
+            <strong className="text-[#F5F5FF]">
+              Independent Fan-Platform &amp; Compliance Notice:
             </strong>{" "}
             LuckyArena is an independent tournament and creator utility platform
             and is not affiliated with, endorsed, sponsored, or specifically
             approved by Supercell, Krafton, Garena, Riot Games, Mojang, Google,
-            or Meta. Clash of Clans competitions on LuckyArena follow Supercell
+            TikTok, or Meta. Supercell game competitions follow Supercell
             Tournament Guidelines and Fan Content Policy: player entry is strictly
             free, with no player entry fees, wagering, or pooled-stake payouts.
           </p>
-          <p className="pt-1 text-[#737373]">
-            © 2026 LuckyArena. Cryptographic server-side
-            draws powered by Node <code className="text-[#929292]">crypto.randomInt</code>.
+          <p className="pt-1 text-[#A5A4C4]/75">
+            © 2026 LuckyArena. Server-side draws powered by Node{" "}
+            <code className="text-[#F5F5FF]">crypto.randomInt</code> with SHA-256
+            pool verification.
           </p>
         </div>
       </div>

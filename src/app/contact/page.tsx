@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Loader2, Send } from "lucide-react";
@@ -43,19 +43,19 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#101010] text-[#F5F0E8]">
+    <div className="flex min-h-dvh flex-col bg-[#100F26] text-[#F5F5FF]">
       <Navbar />
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-2xl flex-1 px-4 py-14 sm:px-6">
-        <p className="text-xs font-semibold tracking-[0.2em] text-[#D4AF72] uppercase">
+        <p className="text-xs font-semibold tracking-[0.2em] text-[#A78BFA] uppercase">
           Contact Support
         </p>
-        <h1 className="font-display mt-2 text-4xl font-semibold text-[#F5F0E8]">
+        <h1 className="font-display mt-2 text-4xl font-semibold text-[#F5F5FF]">
           Reach the LuckyArena Team
         </h1>
         <Card className="mt-8 p-6 sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="c-name" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="c-name" className="mb-1 block text-xs text-[#A5A4C4]">
                 Name
               </label>
               <Input
@@ -66,7 +66,7 @@ export default function ContactPage() {
               />
             </div>
             <div>
-              <label htmlFor="c-email" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="c-email" className="mb-1 block text-xs text-[#A5A4C4]">
                 Email
               </label>
               <Input
@@ -78,7 +78,7 @@ export default function ContactPage() {
               />
             </div>
             <div>
-              <label htmlFor="c-msg" className="mb-1 block text-xs text-[#929292]">
+              <label htmlFor="c-msg" className="mb-1 block text-xs text-[#A5A4C4]">
                 Message (Sponsorships, CoC Leagues, or API Support)
               </label>
               <Textarea

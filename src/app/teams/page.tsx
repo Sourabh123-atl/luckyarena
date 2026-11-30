@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Copy, PlusCircle, UserPlus, Users } from "lucide-react";
@@ -93,7 +93,7 @@ export default function TeamsPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6">
           <Card className="p-6">
-            <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+            <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
               Create New Team
             </h2>
             <form onSubmit={handleCreateTeam} className="mt-4 space-y-3">
@@ -125,7 +125,7 @@ export default function TeamsPage() {
           </Card>
 
           <Card className="p-6">
-            <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+            <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
               Join by Invite Code
             </h2>
             <form onSubmit={handleJoinTeam} className="mt-4 space-y-3">
@@ -159,19 +159,19 @@ export default function TeamsPage() {
               <Card key={t.id} className="p-5">
                 <div className="flex items-center justify-between">
                   <Badge>{t.game}</Badge>
-                  <span className="font-mono text-xs text-[#D4AF72]">[{t.tag}]</span>
+                  <span className="font-mono text-xs text-[#A78BFA]">[{t.tag}]</span>
                 </div>
-                <h3 className="font-display mt-3 flex items-center gap-2 text-xl font-semibold text-[#F5F0E8]">
-                  <Users className="h-4 w-4 text-[#D4AF72]" />
+                <h3 className="font-display mt-3 flex items-center gap-2 text-xl font-semibold text-[#F5F5FF]">
+                  <Users className="h-4 w-4 text-[#A78BFA]" />
                   {t.name}
                 </h3>
-                <ul className="mt-3 space-y-1 text-xs text-[#929292]">
+                <ul className="mt-3 space-y-1 text-xs text-[#A5A4C4]">
                   {t.members.map((m) => (
                     <li key={m}>• {m}</li>
                   ))}
                 </ul>
-                <div className="mt-4 flex items-center justify-between border-t border-[#303030] pt-3">
-                  <span className="font-mono text-xs text-[#F5F0E8]">
+                <div className="mt-4 flex items-center justify-between border-t border-[#302D55] pt-3">
+                  <span className="font-mono text-xs text-[#F5F5FF]">
                     {t.inviteCode}
                   </span>
                   <Button

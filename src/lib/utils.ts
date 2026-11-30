@@ -35,6 +35,31 @@ export function extractYouTubeVideoId(input: string): string | null {
   return null;
 }
 
+export function extractInstagramShortcode(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (/^[a-zA-Z0-9_-]{5,32}$/.test(trimmed) && !trimmed.includes(".")) {
+    return trimmed;
+  }
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.replace(/^www\./, "");
+    if (host === "instagram.com" || host === "instagr.am") {
+      const parts = url.pathname.split("/").filter(Boolean);
+      const markerIdx = parts.findIndex((seg) =>
+        ["p", "reel", "reels", "tv"].includes(seg)
+      );
+      if (markerIdx !== -1 && parts[markerIdx + 1]) {
+        const code = parts[markerIdx + 1];
+        return /^[a-zA-Z0-9_-]{5,32}$/.test(code) ? code : null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function formatShortDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-US", {

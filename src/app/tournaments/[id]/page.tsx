@@ -101,19 +101,19 @@ function TournamentDetailInner() {
               Participants
             </Badge>
           </div>
-          <p className="mt-4 text-sm leading-relaxed text-[#929292]">
+          <p className="mt-4 text-sm leading-relaxed text-[#A5A4C4]">
             {tournament.description}
           </p>
-          <div className="mt-4 rounded-lg border border-[#303030] bg-[#101010] p-4 text-xs">
-            <p className="font-semibold text-[#D4AF72]">
+          <div className="mt-4 rounded-lg border border-[#302D55] bg-[#100F26] p-4 text-xs">
+            <p className="font-semibold text-[#A78BFA]">
               Prize: {tournament.prizeInfo}
             </p>
-            <p className="mt-1 text-[#929292]">Rules: {tournament.rulesText}</p>
+            <p className="mt-1 text-[#A5A4C4]">Rules: {tournament.rulesText}</p>
           </div>
         </Card>
 
         <Card className="p-6">
-          <h2 className="font-display text-lg font-semibold text-[#F5F0E8]">
+          <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
             Register Player / Team
           </h2>
           <div className="mt-4 flex gap-2">
@@ -140,7 +140,7 @@ function TournamentDetailInner() {
             {tournament.registeredParticipants.map((p) => (
               <span
                 key={p}
-                className="rounded border border-[#303030] bg-[#101010] px-2.5 py-1 text-xs text-[#F5F0E8]"
+                className="rounded border border-[#302D55] bg-[#100F26] px-2.5 py-1 text-xs text-[#F5F5FF]"
               >
                 {p}
               </span>
@@ -151,7 +151,7 @@ function TournamentDetailInner() {
 
       {/* Match Brackets & Score Approval */}
       <Card className="p-6">
-        <h2 className="font-display text-xl font-semibold text-[#F5F0E8]">
+        <h2 className="font-display text-xl font-semibold text-[#F5F5FF]">
           Match Brackets &amp; Score Reporting
         </h2>
         <div className="mt-4 space-y-3">
@@ -167,7 +167,7 @@ function TournamentDetailInner() {
               return (
                 <div
                   key={m.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-[#303030] bg-[#141414] p-4 md:flex-row md:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl border border-[#302D55] bg-[#171632] p-4 md:flex-row md:items-center"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -180,13 +180,13 @@ function TournamentDetailInner() {
                         {m.status.toUpperCase()}
                       </Badge>
                     </div>
-                    <p className="mt-2 text-base font-semibold text-[#F5F0E8]">
+                    <p className="mt-2 text-base font-semibold text-[#F5F5FF]">
                       {m.participantA}{" "}
-                      <span className="mx-2 text-xs text-[#929292]">vs</span>{" "}
+                      <span className="mx-2 text-xs text-[#A5A4C4]">vs</span>{" "}
                       {m.participantB}
                     </p>
                     {m.winner && (
-                      <p className="mt-1 text-xs text-[#D4AF72]">
+                      <p className="mt-1 text-xs text-[#A78BFA]">
                         Winner: {m.winner} ({m.scoreA} - {m.scoreB})
                       </p>
                     )}
@@ -205,7 +205,7 @@ function TournamentDetailInner() {
                         }))
                       }
                     />
-                    <span className="text-xs text-[#929292]">:</span>
+                    <span className="text-xs text-[#A5A4C4]">:</span>
                     <Input
                       aria-label={`${m.participantB} score`}
                       type="number"
@@ -264,12 +264,12 @@ function TournamentDetailInner() {
 
       {/* Leaderboard */}
       <Card className="p-6">
-        <h2 className="font-display text-xl font-semibold text-[#F5F0E8]">
+        <h2 className="font-display text-xl font-semibold text-[#F5F5FF]">
           Tournament Leaderboard
         </h2>
-        <div className="mt-4 overflow-x-auto rounded-lg border border-[#303030]">
+        <div className="mt-4 overflow-x-auto rounded-lg border border-[#302D55]">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#303030] bg-[#141414] text-xs text-[#929292] uppercase">
+            <thead className="border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Rank
@@ -288,20 +288,20 @@ function TournamentDetailInner() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#303030] bg-[#101010]">
+            <tbody className="divide-y divide-[#302D55] bg-[#100F26]">
               {tournament.standings.map((row) => (
                 <tr key={row.participantName}>
-                  <td className="px-4 py-3 font-semibold text-[#D4AF72]">
+                  <td className="px-4 py-3 font-semibold text-[#A78BFA]">
                     #{row.rank}
                   </td>
-                  <td className="px-4 py-3 font-medium text-[#F5F0E8]">
+                  <td className="px-4 py-3 font-medium text-[#F5F5FF]">
                     {row.participantName}
                   </td>
-                  <td className="px-4 py-3 text-[#929292]">{row.played}</td>
-                  <td className="px-4 py-3 text-[#929292]">
+                  <td className="px-4 py-3 text-[#A5A4C4]">{row.played}</td>
+                  <td className="px-4 py-3 text-[#A5A4C4]">
                     {row.wins}W - {row.losses}L
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold text-[#F5F0E8]">
+                  <td className="px-4 py-3 text-right font-semibold text-[#F5F5FF]">
                     {row.points}
                   </td>
                 </tr>
@@ -318,7 +318,7 @@ export default function TournamentDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#101010] p-8">
+        <div className="min-h-dvh bg-[#100F26] p-8">
           <Skeleton className="h-64 w-full" />
         </div>
       }
