@@ -11,10 +11,12 @@ export async function GET() {
   const games = getMergedGames(siteAssets, store.customGames || []);
 
   let supabaseDbConnected = false;
+  let supabaseDbError: string | null = null;
   const admin = getSupabaseAdminClient();
   if (admin) {
     const { error } = await admin.from("luckyarena_state").select("id").limit(1);
     supabaseDbConnected = !error;
+    if (error) supabaseDbError = error.message;
   }
 
   const totalParticipants =
@@ -31,7 +33,9 @@ export async function GET() {
     ok: true,
     integrations: {
       ...integrations,
+      supabaseServiceKeyConfigured: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
       supabaseDbConnected,
+      supabaseDbError,
     },
     siteAssets,
     games,

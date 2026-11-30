@@ -7,6 +7,12 @@ export interface IntegrationStatus {
 }
 
 export function getIntegrationStatus(): IntegrationStatus {
+  const vercelHost =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  const resolvedAppUrl =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (vercelHost ? `https://${vercelHost}` : "http://localhost:3000");
+
   return {
     supabase: Boolean(
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -17,6 +23,6 @@ export function getIntegrationStatus(): IntegrationStatus {
       process.env.META_APP_ID && process.env.META_APP_SECRET
     ),
     clashOfClans: Boolean(process.env.COC_API_TOKEN),
-    appUrl: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+    appUrl: resolvedAppUrl,
   };
 }
