@@ -283,46 +283,71 @@ as $$
 $$;
 
 -- Profiles policies
+drop policy if exists "Public profiles viewable" on public.profiles;
 create policy "Public profiles viewable" on public.profiles for select using (true);
+drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id);
+drop policy if exists "Admins manage profiles" on public.profiles;
 create policy "Admins manage profiles" on public.profiles for all using (public.has_role(array['admin']::public.user_role[]));
 
 -- Connected accounts: strictly owner only (tokens are server-side)
+drop policy if exists "Owner reads connected accounts" on public.connected_accounts;
 create policy "Owner reads connected accounts" on public.connected_accounts for select using (auth.uid() = user_id);
+drop policy if exists "Owner deletes connected accounts" on public.connected_accounts;
 create policy "Owner deletes connected accounts" on public.connected_accounts for delete using (auth.uid() = user_id);
 
 -- Giveaways & auditability
+drop policy if exists "Public giveaways viewable" on public.giveaways;
 create policy "Public giveaways viewable" on public.giveaways for select using (is_public or auth.uid() = host_id or public.has_role(array['admin']::public.user_role[]));
+drop policy if exists "Authenticated create giveaways" on public.giveaways;
 create policy "Authenticated create giveaways" on public.giveaways for insert with check (auth.uid() = host_id);
+drop policy if exists "Hosts update own giveaways" on public.giveaways;
 create policy "Hosts update own giveaways" on public.giveaways for update using (auth.uid() = host_id or public.has_role(array['admin']::public.user_role[]));
 
+drop policy if exists "Participants viewable for public giveaways" on public.giveaway_participants;
 create policy "Participants viewable for public giveaways" on public.giveaway_participants for select using (
   exists (select 1 from public.giveaways g where g.id = giveaway_id and (g.is_public or g.host_id = auth.uid()))
 );
+drop policy if exists "Draw logs viewable for public giveaways" on public.giveaway_draw_logs;
 create policy "Draw logs viewable for public giveaways" on public.giveaway_draw_logs for select using (
   exists (select 1 from public.giveaways g where g.id = giveaway_id and (g.is_public or g.host_id = auth.uid()))
 );
+drop policy if exists "Winners viewable for public giveaways" on public.giveaway_winners;
 create policy "Winners viewable for public giveaways" on public.giveaway_winners for select using (
   exists (select 1 from public.giveaways g where g.id = giveaway_id and (g.is_public or g.host_id = auth.uid()))
 );
 
 -- Tournaments
+drop policy if exists "Public tournaments viewable" on public.tournaments;
 create policy "Public tournaments viewable" on public.tournaments for select using (visibility = 'public' or auth.uid() = organizer_id or public.has_role(array['admin']::public.user_role[]));
+drop policy if exists "Organizers create tournaments" on public.tournaments;
 create policy "Organizers create tournaments" on public.tournaments for insert with check (auth.uid() = organizer_id);
+drop policy if exists "Organizers update own tournaments" on public.tournaments;
 create policy "Organizers update own tournaments" on public.tournaments for update using (auth.uid() = organizer_id or public.has_role(array['admin']::public.user_role[]));
 
+drop policy if exists "Teams viewable" on public.tournament_teams;
 create policy "Teams viewable" on public.tournament_teams for select using (true);
+drop policy if exists "Captains manage teams" on public.tournament_teams;
 create policy "Captains manage teams" on public.tournament_teams for all using (auth.uid() = captain_id or public.has_role(array['admin']::public.user_role[]));
 
+drop policy if exists "Team members viewable" on public.team_members;
 create policy "Team members viewable" on public.team_members for select using (true);
+drop policy if exists "Registrations viewable" on public.tournament_registrations;
 create policy "Registrations viewable" on public.tournament_registrations for select using (true);
+drop policy if exists "Users register themselves" on public.tournament_registrations;
 create policy "Users register themselves" on public.tournament_registrations for insert with check (auth.uid() = user_id);
+drop policy if exists "Matches viewable" on public.matches;
 create policy "Matches viewable" on public.matches for select using (true);
+drop policy if exists "Match results viewable" on public.match_results;
 create policy "Match results viewable" on public.match_results for select using (true);
+drop policy if exists "Players submit match results" on public.match_results;
 create policy "Players submit match results" on public.match_results for insert with check (auth.uid() = submitted_by);
 
+drop policy if exists "Owner reads notifications" on public.notifications;
 create policy "Owner reads notifications" on public.notifications for select using (auth.uid() = user_id);
+drop policy if exists "Owner updates notifications" on public.notifications;
 create policy "Owner updates notifications" on public.notifications for update using (auth.uid() = user_id);
+drop policy if exists "Admins read audit logs" on public.audit_logs;
 create policy "Admins read audit logs" on public.audit_logs for select using (public.has_role(array['admin']::public.user_role[]));
 
 
@@ -606,33 +631,59 @@ alter table public.subscriptions enable row level security;
 alter table public.sponsor_prizes enable row level security;
 
 -- Read policies
+drop policy if exists "Games viewable" on public.games;
 create policy "Games viewable" on public.games for select using (true);
+drop policy if exists "Game modes viewable" on public.game_modes;
 create policy "Game modes viewable" on public.game_modes for select using (true);
+drop policy if exists "CoC clans viewable" on public.coc_clans;
 create policy "CoC clans viewable" on public.coc_clans for select using (true);
+drop policy if exists "CoC players viewable" on public.coc_players;
 create policy "CoC players viewable" on public.coc_players for select using (true);
+drop policy if exists "CoC clan members viewable" on public.coc_clan_members;
 create policy "CoC clan members viewable" on public.coc_clan_members for select using (true);
+drop policy if exists "CoC tournaments viewable" on public.coc_tournaments;
 create policy "CoC tournaments viewable" on public.coc_tournaments for select using (visibility = 'public' or auth.uid() = organizer_id or public.has_role(array['admin']::public.user_role[]));
+drop policy if exists "CoC registrations viewable" on public.coc_registrations;
 create policy "CoC registrations viewable" on public.coc_registrations for select using (true);
+drop policy if exists "CoC fixtures viewable" on public.coc_fixtures;
 create policy "CoC fixtures viewable" on public.coc_fixtures for select using (true);
+drop policy if exists "CoC lineups viewable" on public.coc_war_lineups;
 create policy "CoC lineups viewable" on public.coc_war_lineups for select using (true);
+drop policy if exists "CoC attacks viewable" on public.coc_attacks;
 create policy "CoC attacks viewable" on public.coc_attacks for select using (true);
+drop policy if exists "CoC match results viewable" on public.coc_match_results;
 create policy "CoC match results viewable" on public.coc_match_results for select using (true);
+drop policy if exists "CoC evidence viewable" on public.coc_evidence;
 create policy "CoC evidence viewable" on public.coc_evidence for select using (true);
+drop policy if exists "CoC disputes viewable" on public.coc_disputes;
 create policy "CoC disputes viewable" on public.coc_disputes for select using (true);
+drop policy if exists "CoC standings viewable" on public.coc_standings;
 create policy "CoC standings viewable" on public.coc_standings for select using (true);
+drop policy if exists "CoC champions viewable" on public.coc_champions;
 create policy "CoC champions viewable" on public.coc_champions for select using (true);
+drop policy if exists "Owner reads subscriptions" on public.subscriptions;
 create policy "Owner reads subscriptions" on public.subscriptions for select using (auth.uid() = user_id or public.has_role(array['admin']::public.user_role[]));
+drop policy if exists "Sponsor prizes viewable" on public.sponsor_prizes;
 create policy "Sponsor prizes viewable" on public.sponsor_prizes for select using (is_approved or public.has_role(array['organizer', 'admin']::public.user_role[]));
 
 -- Write policies
+drop policy if exists "Users register clans" on public.coc_clans;
 create policy "Users register clans" on public.coc_clans for insert with check (auth.uid() = leader_user_id);
+drop policy if exists "Leaders update clans" on public.coc_clans;
 create policy "Leaders update clans" on public.coc_clans for update using (auth.uid() = leader_user_id or public.has_role(array['admin']::public.user_role[]));
+drop policy if exists "Users register player profile" on public.coc_players;
 create policy "Users register player profile" on public.coc_players for insert with check (auth.uid() = user_id);
+drop policy if exists "Organizers create coc tournaments" on public.coc_tournaments;
 create policy "Organizers create coc tournaments" on public.coc_tournaments for insert with check (auth.uid() = organizer_id);
+drop policy if exists "Organizers update coc tournaments" on public.coc_tournaments;
 create policy "Organizers update coc tournaments" on public.coc_tournaments for update using (auth.uid() = organizer_id or public.has_role(array['admin']::public.user_role[]));
+drop policy if exists "Participants register in coc tournaments" on public.coc_registrations;
 create policy "Participants register in coc tournaments" on public.coc_registrations for insert with check (auth.uid() = registered_by);
+drop policy if exists "Participants submit evidence" on public.coc_evidence;
 create policy "Participants submit evidence" on public.coc_evidence for insert with check (auth.uid() = uploaded_by);
+drop policy if exists "Participants raise disputes" on public.coc_disputes;
 create policy "Participants raise disputes" on public.coc_disputes for insert with check (auth.uid() = raised_by);
+drop policy if exists "Organizers verify match results" on public.coc_match_results;
 create policy "Organizers verify match results" on public.coc_match_results for update using (public.has_role(array['organizer', 'admin']::public.user_role[]));
 
 
@@ -684,7 +735,9 @@ create table if not exists public.coc_challenges (
 );
 
 alter table public.coc_challenges enable row level security;
+drop policy if exists "CoC challenges viewable" on public.coc_challenges;
 create policy "CoC challenges viewable" on public.coc_challenges for select using (true);
+drop policy if exists "Authenticated post challenges" on public.coc_challenges;
 create policy "Authenticated post challenges" on public.coc_challenges for insert with check (auth.role() = 'authenticated');
 
 -- Store snapshot table for fast hydration & atomic state sync alongside relational tables
@@ -695,5 +748,6 @@ create table if not exists public.luckyarena_state (
 );
 
 alter table public.luckyarena_state enable row level security;
+drop policy if exists "Public reads state" on public.luckyarena_state;
 create policy "Public reads state" on public.luckyarena_state for select using (true);
 
