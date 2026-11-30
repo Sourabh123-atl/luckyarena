@@ -92,6 +92,18 @@ export async function POST(request: Request) {
         { cache: "no-store" }
       );
       const pagesData = await pagesRes.json();
+      if (!pagesRes.ok || pagesData?.error) {
+        return NextResponse.json(
+          {
+            configured: true,
+            error:
+              pagesData?.error?.message ||
+              "Failed to read linked Facebook Pages from Meta Graph API.",
+          },
+          { status: 502 }
+        );
+      }
+
       const igAccount = (pagesData.data || []).find(
         (p: { instagram_business_account?: { id: string; username?: string } }) =>
           p.instagram_business_account?.id
@@ -109,26 +121,56 @@ export async function POST(request: Request) {
       }
       igUsername = igAccount.username ? `@${igAccount.username}` : undefined;
 
-      const mediaRes = await fetch(
-        `https://graph.facebook.com/v21.0/${encodeURIComponent(
-          igAccount.id
-        )}/media?fields=id,caption,permalink,shortcode&limit=50&access_token=${encodeURIComponent(
-          accessToken
-        )}`,
-        { cache: "no-store" }
-      );
-      const mediaData = await mediaRes.json();
-      const matched = (mediaData.data || []).find(
-        (m: { id: string; shortcode?: string; permalink?: string }) =>
-          m.shortcode === shortcode ||
-          (m.permalink && m.permalink.includes(shortcode))
-      );
+      let matched: {
+        id: string;
+        caption?: string;
+        permalink?: string;
+        shortcode?: string;
+      } | undefined;
+      let mediaPageUrl: string | undefined = `https://graph.facebook.com/v21.0/${encodeURIComponent(
+        igAccount.id
+      )}/media?fields=id,caption,permalink,shortcode&limit=50&access_token=${encodeURIComponent(
+        accessToken
+      )}`;
+      let mediaBatches = 0;
+
+      while (mediaPageUrl && mediaBatches < 4 && !matched) {
+        const mediaRes: Response = await fetch(mediaPageUrl, { cache: "no-store" });
+        const mediaData = (await mediaRes.json()) as {
+          data?: Array<{
+            id: string;
+            caption?: string;
+            permalink?: string;
+            shortcode?: string;
+          }>;
+          paging?: { next?: string };
+          error?: { message?: string };
+        };
+        if (!mediaRes.ok || mediaData?.error) {
+          return NextResponse.json(
+            {
+              configured: true,
+              error:
+                mediaData?.error?.message ||
+                "Failed to fetch Instagram media list from Meta Graph API.",
+            },
+            { status: 502 }
+          );
+        }
+        matched = (mediaData.data || []).find(
+          (m) =>
+            m.shortcode === shortcode ||
+            (m.permalink && m.permalink.includes(shortcode))
+        );
+        mediaPageUrl = mediaData?.paging?.next;
+        mediaBatches += 1;
+      }
 
       if (!matched) {
         return NextResponse.json(
           {
             configured: true,
-            error: `Post "${shortcode}" was not found among the recent posts on your connected Professional account (${igUsername || "Instagram"}). Only authorized media owned by your connected account can be queried via the official Graph API.`,
+            error: `Post "${shortcode}" was not found on your connected Professional account (${igUsername || "Instagram"}). Meta Graph API only allows fetching comments from posts owned by your connected Creator/Business account.`,
           },
           { status: 404 }
         );

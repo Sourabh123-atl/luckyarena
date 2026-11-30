@@ -107,12 +107,32 @@ export default function InstagramGiveawayPage() {
   const parsedShortcode = extractInstagramShortcode(postUrl);
 
   React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const igError = params.get("ig_error");
+    const igStatus = params.get("ig");
+
     fetch("/api/giveaways/instagram/comments")
       .then((r) => r.json())
       .then((d) => {
         setMetaConfigured(Boolean(d.configured));
         setIgConnected(Boolean(d.connected));
         if (d.oauthUrl) setOauthUrl(d.oauthUrl);
+
+        if (igError) {
+          setApiNotice(igError);
+          toast({
+            title: "Instagram connection error",
+            description: igError,
+            type: "error",
+          });
+        } else if (igStatus === "connected") {
+          toast({
+            title: "Instagram account connected",
+            description: "Paste your post or reel link and click Fetch Comments.",
+            type: "success",
+          });
+        }
+
         if (d.connected) {
           fetch("/api/giveaways/instagram/media")
             .then((mr) => mr.json())
@@ -124,7 +144,7 @@ export default function InstagramGiveawayPage() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [toast]);
 
   const filteredComments = React.useMemo(() => {
     const kw = requiredKeyword.trim().toLowerCase();
@@ -187,11 +207,17 @@ export default function InstagramGiveawayPage() {
       }
 
       if (data.configured === false || data.needsOAuth) {
-        setApiNotice(
-          data.needsOAuth
-            ? "Connect your Instagram Professional account using Meta OAuth above to pull live comments from your post link."
-            : "Live Instagram fetching needs Meta OAuth credentials on the server. Connect Meta OAuth in deployment settings, or test below with sample entries."
-        );
+        const noticeMsg = data.needsOAuth
+          ? "Connect your Instagram Professional account first using Meta OAuth to pull live comments from this link."
+          : "Live Instagram fetching is not enabled on this server yet (META_APP_ID & META_APP_SECRET are empty). You can paste comments from this post or load sample entries below.";
+        setApiNotice(noticeMsg);
+        toast({
+          title: data.needsOAuth
+            ? "Connect Instagram account"
+            : "Meta API not configured on server",
+          description: noticeMsg,
+          type: "info",
+        });
         return;
       }
 
@@ -413,13 +439,41 @@ export default function InstagramGiveawayPage() {
             {apiNotice && (
               <div className="flex items-start gap-2.5 rounded-xl border border-[#302D55] bg-[#171632] px-4 py-3 text-xs leading-relaxed text-[#A5A4C4]">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" />
-                <div className="space-y-1">
-                  <p className="text-[#F5F5FF]">{apiNotice}</p>
-                  <p>
-                    Only Instagram Professional (Creator or Business) accounts
-                    can pull comments via Meta&apos;s official API. We never ask
-                    for your password or scrape private profiles.
-                  </p>
+                <div className="space-y-2.5">
+                  <div className="space-y-1">
+                    <p className="text-[#F5F5FF]">{apiNotice}</p>
+                    <p>
+                      Meta&apos;s official API only allows fetching comments from
+                      Instagram Professional (Creator/Business) accounts via Meta
+                      OAuth—unlike YouTube, there is no public API key for random
+                      posts.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {metaConfigured && !igConnected && oauthUrl && (
+                      <a
+                        href={oauthUrl}
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#6366F1] px-2.5 text-[11px] font-medium text-[#F5F5FF] hover:bg-[#5558E6]"
+                      >
+                        <Link2 className="h-3 w-3" />
+                        Connect Instagram
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowPasteBox(true)}
+                      className="inline-flex h-7 items-center rounded-lg border border-[#302D55] bg-[#1D1B3B] px-2.5 text-[11px] font-medium text-[#F5F5FF] hover:border-[#6366F1]"
+                    >
+                      Paste Comments Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadSamplePost}
+                      className="inline-flex h-7 items-center rounded-lg border border-[#302D55] bg-[#100F26] px-2.5 text-[11px] font-medium text-[#A78BFA] hover:border-[#6366F1]"
+                    >
+                      Load Sample Comments
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
