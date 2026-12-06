@@ -165,16 +165,18 @@ export async function POST(request: Request) {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            from: process.env.EMAIL_FROM || "security@luckyarena.gg",
+            from: process.env.EMAIL_FROM || "LuckyArena <onboarding@resend.dev>",
             to: user.email,
             subject: "LuckyArena Email Verification Code",
             text: `Your LuckyArena verification code is ${code}. It expires in 10 minutes.`,
           }),
         });
         if (!res.ok) {
+          const errJson = await res.json().catch(() => null);
           return NextResponse.json(
             {
               error:
+                (errJson && typeof errJson.message === "string" && errJson.message) ||
                 "Email provider returned an error while sending verification code.",
             },
             { status: 502 }
