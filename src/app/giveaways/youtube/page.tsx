@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
+import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
 import { useToast } from "@/components/ui/toast";
 import { extractYouTubeVideoId } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -92,6 +93,9 @@ export default function YouTubeGiveawayPage() {
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [nextPageToken, setNextPageToken] = React.useState<string | null>(null);
   const [videoChannel, setVideoChannel] = React.useState<string | null>(null);
+  const [videoThumbnail, setVideoThumbnail] = React.useState<string | undefined>(undefined);
+  const [channelAvatarUrl, setChannelAvatarUrl] = React.useState<string | undefined>(undefined);
+  const [flowOpen, setFlowOpen] = React.useState(false);
   const [drawing, setDrawing] = React.useState(false);
   const [rollingName, setRollingName] = React.useState<string | null>(null);
   const [apiUnconfiguredMsg, setApiUnconfiguredMsg] = React.useState<string | null>(null);
@@ -188,6 +192,9 @@ export default function YouTubeGiveawayPage() {
       setDataSource("official_api");
       if (data.videoTitle && !isLoadMore) setGiveawayTitle(data.videoTitle);
       if (data.channelTitle) setVideoChannel(data.channelTitle);
+      if (data.videoThumbnail) setVideoThumbnail(data.videoThumbnail);
+      if (data.channelAvatarUrl) setChannelAvatarUrl(data.channelAvatarUrl);
+      if (!isLoadMore && incoming.length > 0) setFlowOpen(true);
       toast({
         title: isLoadMore ? "More comments loaded" : "Live comments imported",
         description: `Loaded ${incoming.length} comments via YouTube Data API v3.`,
@@ -544,24 +551,33 @@ export default function YouTubeGiveawayPage() {
                 {filteredPreview.length} / {comments.length}
               </span>
             </div>
-            <Button
-              onClick={handlePickWinner}
-              disabled={drawing || filteredPreview.length === 0}
-              size="lg"
-              className="w-full"
-            >
-              {drawing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Drawing Winner...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  Pick Random Winner
-                </>
-              )}
-            </Button>
+            <div className="space-y-2">
+              <Button
+                onClick={() => setFlowOpen(true)}
+                disabled={filteredPreview.length === 0}
+                size="lg"
+                className="w-full"
+              >
+                <Sparkles className="h-4 w-4" />
+                Launch Giveaway Popup &amp; Plot IDs
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handlePickWinner}
+                disabled={drawing || filteredPreview.length === 0}
+                size="sm"
+                className="w-full"
+              >
+                {drawing ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Quick Drawing...
+                  </>
+                ) : (
+                  "Quick Draw Without Popup"
+                )}
+              </Button>
+            </div>
           </div>
         </Card>
       </div>
@@ -639,7 +655,12 @@ export default function YouTubeGiveawayPage() {
                   {filteredPreview.map((c) => (
                     <tr key={c.id} className="hover:bg-[#1D1B3B]/60">
                       <td className="px-4 py-3 font-medium text-[#F5F5FF]">
-                        {c.username}
+                        <div>{c.username}</div>
+                        {(c.authorChannelId || c.platformAccountId) && (
+                          <div className="font-mono text-[10px] text-[#A78BFA]">
+                            ID: {c.authorChannelId || c.platformAccountId}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-[#A5A4C4]">
                         {c.commentText}
@@ -655,6 +676,25 @@ export default function YouTubeGiveawayPage() {
           )}
         </div>
       </Card>
+
+      <GiveawayFlowModal
+        open={flowOpen}
+        onClose={() => setFlowOpen(false)}
+        platform="youtube"
+        giveawayTitle={giveawayTitle}
+        prizeTitle={prizeTitle}
+        sourceUrl={videoUrl}
+        hostUsername={videoChannel || "@YouTubeCreator"}
+        hostAvatarUrl={channelAvatarUrl}
+        thumbnailUrl={videoThumbnail}
+        comments={comments}
+        dataSource={dataSource}
+        initialWinnerCount={winnerCount}
+        initialKeyword={requiredKeyword}
+        initialDeduplicate={deduplicateUsers}
+        initialExcludePrevious={excludePreviousWinners}
+        onDrawCompleted={(d) => setDrawResult(d)}
+      />
     </AppShell>
   );
 }

@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const urlOrId = String(body?.url || "");
-    const maxPages = Math.min(Number(body?.maxPages || 3), 5);
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 10);
     const initialPageToken = body?.pageToken ? String(body.pageToken) : undefined;
     const videoId = extractYouTubeVideoId(urlOrId);
 
@@ -174,11 +174,39 @@ export async function POST(request: Request) {
       if (!pageToken) break;
     }
 
+    const videoThumbnail =
+      videoItem.snippet?.thumbnails?.maxres?.url ||
+      videoItem.snippet?.thumbnails?.high?.url ||
+      videoItem.snippet?.thumbnails?.medium?.url ||
+      undefined;
+
+    let channelAvatarUrl: string | undefined;
+    if (videoItem.snippet?.channelId) {
+      try {
+        const chAvatarRes = await fetch(
+          `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${encodeURIComponent(
+            videoItem.snippet.channelId
+          )}&key=${encodeURIComponent(apiKey)}`,
+          { cache: "no-store" }
+        );
+        if (chAvatarRes.ok) {
+          const chAvatarJson = await chAvatarRes.json();
+          channelAvatarUrl =
+            chAvatarJson.items?.[0]?.snippet?.thumbnails?.default?.url ||
+            chAvatarJson.items?.[0]?.snippet?.thumbnails?.medium?.url;
+        }
+      } catch {
+        // Non-critical thumbnail enhancement
+      }
+    }
+
     return NextResponse.json({
       configured: true,
       videoId,
       videoTitle: videoItem.snippet?.title,
+      videoThumbnail,
       channelTitle: videoItem.snippet?.channelTitle,
+      channelAvatarUrl,
       totalCommentCountStat: Number(videoItem.statistics?.commentCount || comments.length),
       comments,
       hasMorePages: Boolean(pageToken),

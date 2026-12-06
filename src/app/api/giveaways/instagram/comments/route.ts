@@ -58,6 +58,9 @@ interface GraphMediaItem {
   caption?: string;
   permalink?: string;
   shortcode?: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  comments_count?: number;
 }
 
 async function findMediaByShortcode(
@@ -69,7 +72,7 @@ async function findMediaByShortcode(
   media?: GraphMediaItem;
   error?: string;
 }> {
-  let mediaPageUrl: string | undefined = `${baseUrl}/${mediaEdge}?fields=id,caption,permalink,shortcode&limit=50&access_token=${encodeURIComponent(
+  let mediaPageUrl: string | undefined = `${baseUrl}/${mediaEdge}?fields=id,caption,permalink,shortcode,media_url,thumbnail_url,comments_count&limit=50&access_token=${encodeURIComponent(
     accessToken
   )}`;
   let batches = 0;
@@ -108,7 +111,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const rawUrl = String(body?.url || "").trim();
     const directMediaId = String(body?.mediaId || "").trim();
-    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 3)), 5);
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 10);
     const initialAfter = body?.after ? String(body.after) : undefined;
 
     const shortcode = rawUrl ? extractInstagramShortcode(rawUrl) : null;
@@ -151,6 +154,8 @@ export async function POST(request: Request) {
     let resolvedMediaId = directMediaId;
     let postCaption: string | undefined;
     let postPermalink: string | undefined;
+    let postThumbnailUrl: string | undefined;
+    let commentsCountStat: number | undefined;
     let igUsername: string | undefined;
     const cookieHost = cookieStore.get(IG_HOST_COOKIE)?.value;
     let graphHost: "facebook" | "instagram" =
@@ -208,6 +213,9 @@ export async function POST(request: Request) {
         resolvedMediaId = result.media.id;
         postCaption = result.media.caption;
         postPermalink = result.media.permalink;
+        postThumbnailUrl =
+          result.media.thumbnail_url || result.media.media_url;
+        commentsCountStat = result.media.comments_count;
       } else {
         // Fallback: Try official Instagram API with Instagram Login (graph.instagram.com)
         const meRes = await fetch(
@@ -257,6 +265,9 @@ export async function POST(request: Request) {
         resolvedMediaId = result.media.id;
         postCaption = result.media.caption;
         postPermalink = result.media.permalink;
+        postThumbnailUrl =
+          result.media.thumbnail_url || result.media.media_url;
+        commentsCountStat = result.media.comments_count;
       }
     }
 
@@ -332,6 +343,8 @@ export async function POST(request: Request) {
       graphHost,
       postCaption,
       postPermalink,
+      postThumbnailUrl,
+      commentsCountStat: commentsCountStat ?? comments.length,
       igUsername,
       comments,
       hasMorePages: Boolean(afterCursor),

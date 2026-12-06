@@ -205,13 +205,13 @@ export interface FraudReviewCase {
   userId?: string;
   handle?: string;
   status:
-    | "open"
-    | "additional_verification_requested"
-    | "released"
-    | "rejected"
-    | "appealed"
-    | "appeal_approved"
-    | "appeal_denied";
+  | "open"
+  | "additional_verification_requested"
+  | "released"
+  | "rejected"
+  | "appealed"
+  | "appeal_approved"
+  | "appeal_denied";
   riskLevel: RiskLevel;
   riskScore: number;
   summary: string;
@@ -308,8 +308,11 @@ export interface GiveawayWinnerRecord {
   id: string;
   rank: number;
   username: string;
+  platformAccountId?: string;
   avatarUrl?: string;
   winningComment: string;
+  prizeTitle?: string;
+  isSubstitute?: boolean;
   certificateCode: string;
   claimed: boolean;
 }
@@ -320,6 +323,8 @@ export interface GiveawayDrawLog {
   giveawayTitle: string;
   platform: GiveawayPlatform;
   sourceUrl?: string;
+  thumbnailUrl?: string;
+  hostAvatarUrl?: string;
   prizeTitle: string;
   hostUsername: string;
   totalImported: number;
@@ -330,6 +335,7 @@ export interface GiveawayDrawLog {
   snapshotSha256: string;
   rngAlgorithm: string;
   winners: GiveawayWinnerRecord[];
+  substitutes?: GiveawayWinnerRecord[];
   drawnAt: string;
   dataSource: "official_api" | "csv_import" | "manual_entry" | "sample_dataset";
 }
@@ -517,16 +523,16 @@ export interface CocTournament {
   description: string;
   category: "clan_vs_clan" | "individual_1v1";
   format:
-    | "5v5"
-    | "10v10"
-    | "15v15"
-    | "30v30"
-    | "custom_war"
-    | "1v1_bo1"
-    | "1v1_bo3"
-    | "best_attacker"
-    | "best_defender"
-    | "clan_league";
+  | "5v5"
+  | "10v10"
+  | "15v15"
+  | "30v30"
+  | "custom_war"
+  | "1v1_bo1"
+  | "1v1_bo3"
+  | "best_attacker"
+  | "best_defender"
+  | "clan_league";
   bracketType: BracketType;
   warSize?: number;
   minTownHall: number;

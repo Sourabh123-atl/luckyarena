@@ -32,14 +32,31 @@ export async function POST(request: Request) {
       prizeTitle: String(body?.prizeTitle || "Creator Prize Drop").trim(),
       platform: (body?.platform || "youtube") as GiveawayPlatform,
       sourceUrl: body?.sourceUrl ? String(body.sourceUrl) : undefined,
+      thumbnailUrl: body?.thumbnailUrl ? String(body.thumbnailUrl) : undefined,
+      hostAvatarUrl: body?.hostAvatarUrl ? String(body.hostAvatarUrl) : undefined,
       hostUsername: String(
         body?.hostUsername ||
-          (hostUser ? `@${hostUser.username}` : "@AureliusGaming")
+        (hostUser ? `@${hostUser.username}` : "@AureliusGaming")
       ).trim(),
       participants,
       winnerCount: Math.min(Math.max(1, Number(body?.winnerCount || 1)), 50),
+      substitutesCount: Math.min(
+        Math.max(0, Number(body?.substitutesCount || 0)),
+        15
+      ),
       deduplicateUsers: body?.deduplicateUsers !== false,
       requiredKeyword: String(body?.requiredKeyword || "").trim(),
+      requiredMention: String(body?.requiredMention || "").trim(),
+      minMentions: Math.min(Math.max(0, Number(body?.minMentions || 0)), 10),
+      blockList: Array.isArray(body?.blockList)
+        ? body.blockList.map((b: unknown) => String(b))
+        : [],
+      bonusUsers: Array.isArray(body?.bonusUsers)
+        ? body.bonusUsers.map((b: unknown) => String(b))
+        : [],
+      prizesByRank: Array.isArray(body?.prizesByRank)
+        ? body.prizesByRank.map((p: unknown) => String(p))
+        : [],
       excludePreviousWinners: Boolean(body?.excludePreviousWinners),
       requireSubscriberOnly: Boolean(body?.requireSubscriberOnly),
       dataSource: (body?.dataSource || "manual_entry") as

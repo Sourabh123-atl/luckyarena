@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
+import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
 import { useToast } from "@/components/ui/toast";
 import { extractInstagramShortcode } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -75,6 +76,8 @@ export default function InstagramGiveawayPage() {
   const [metaConfigured, setMetaConfigured] = React.useState(false);
   const [igConnected, setIgConnected] = React.useState(false);
   const [igUsername, setIgUsername] = React.useState<string | null>(null);
+  const [postThumbnailUrl, setPostThumbnailUrl] = React.useState<string | undefined>(undefined);
+  const [flowOpen, setFlowOpen] = React.useState(false);
   const [apiNotice, setApiNotice] = React.useState<string | null>(null);
   const [oauthUrl, setOauthUrl] = React.useState<string | null>(null);
   const [mediaList, setMediaList] = React.useState<IgMediaItem[]>([]);
@@ -237,10 +240,12 @@ export default function InstagramGiveawayPage() {
         setGraphHost(data.graphHost);
       }
       if (data.igUsername) setIgUsername(data.igUsername);
+      if (data.postThumbnailUrl) setPostThumbnailUrl(data.postThumbnailUrl);
       if (data.postCaption && !isMore) {
         setGiveawayTitle(data.postCaption.slice(0, 64));
       }
       setDataSource("official_api");
+      if (!isMore && incoming.length > 0) setFlowOpen(true);
       toast({
         title: isMore ? "Loaded more comments" : "Comments imported",
         description: `${incoming.length} comments fetched from Instagram.`,
@@ -739,24 +744,33 @@ export default function InstagramGiveawayPage() {
                 {filteredComments.length} / {comments.length}
               </span>
             </div>
-            <Button
-              onClick={handleDraw}
-              disabled={drawing || filteredComments.length === 0}
-              size="lg"
-              className="w-full"
-            >
-              {drawing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Drawing Winner...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  Pick Winner
-                </>
-              )}
-            </Button>
+            <div className="space-y-2">
+              <Button
+                onClick={() => setFlowOpen(true)}
+                disabled={filteredComments.length === 0}
+                size="lg"
+                className="w-full"
+              >
+                <Sparkles className="h-4 w-4" />
+                Launch Giveaway Popup &amp; Plot IDs
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleDraw}
+                disabled={drawing || filteredComments.length === 0}
+                size="sm"
+                className="w-full"
+              >
+                {drawing ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Quick Drawing...
+                  </>
+                ) : (
+                  "Quick Draw Without Popup"
+                )}
+              </Button>
+            </div>
           </div>
         </Card>
       </div>
@@ -837,7 +851,12 @@ export default function InstagramGiveawayPage() {
                   {filteredComments.map((c) => (
                     <tr key={c.id} className="hover:bg-[#26234A]/50">
                       <td className="px-4 py-3 font-medium text-[#F5F5FF]">
-                        {c.username}
+                        <div>{c.username}</div>
+                        {(c.platformAccountId || c.externalCommentId) && (
+                          <div className="font-mono text-[10px] text-[#A78BFA]">
+                            ID: {c.platformAccountId || c.externalCommentId}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-[#A5A4C4]">
                         {c.commentText}
@@ -853,6 +872,24 @@ export default function InstagramGiveawayPage() {
           )}
         </div>
       </Card>
+
+      <GiveawayFlowModal
+        open={flowOpen}
+        onClose={() => setFlowOpen(false)}
+        platform="instagram"
+        giveawayTitle={giveawayTitle}
+        prizeTitle={prizeTitle}
+        sourceUrl={postUrl}
+        hostUsername={igUsername || "@InstagramCreator"}
+        thumbnailUrl={postThumbnailUrl}
+        comments={comments}
+        dataSource={dataSource}
+        initialWinnerCount={winnerCount}
+        initialKeyword={requiredKeyword}
+        initialDeduplicate={deduplicateUsers}
+        initialExcludePrevious={excludePreviousWinners}
+        onDrawCompleted={(d) => setDrawResult(d)}
+      />
     </AppShell>
   );
 }

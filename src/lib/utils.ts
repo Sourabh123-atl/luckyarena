@@ -5,19 +5,30 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+function normalizeUrlWithScheme(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function extractYouTubeVideoId(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
 
   try {
-    const url = new URL(trimmed);
+    const url = new URL(normalizeUrlWithScheme(trimmed));
     const host = url.hostname.replace(/^www\./, "");
     if (host === "youtu.be") {
       const id = url.pathname.split("/").filter(Boolean)[0];
       return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
     }
-    if (host === "youtube.com" || host === "m.youtube.com") {
+    if (
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "music.youtube.com"
+    ) {
       const v = url.searchParams.get("v");
       if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
       const parts = url.pathname.split("/").filter(Boolean);
@@ -42,8 +53,8 @@ export function extractInstagramShortcode(input: string): string | null {
     return trimmed;
   }
   try {
-    const url = new URL(trimmed);
-    const host = url.hostname.replace(/^www\./, "");
+    const url = new URL(normalizeUrlWithScheme(trimmed));
+    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
     if (host === "instagram.com" || host === "instagr.am") {
       const parts = url.pathname.split("/").filter(Boolean);
       const markerIdx = parts.findIndex((seg) =>
@@ -52,6 +63,37 @@ export function extractInstagramShortcode(input: string): string | null {
       if (markerIdx !== -1 && parts[markerIdx + 1]) {
         const code = parts[markerIdx + 1];
         return /^[a-zA-Z0-9_-]{5,32}$/.test(code) ? code : null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function extractFacebookPostId(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (/^\d+_\d+$/.test(trimmed) || /^\d{6,}$/.test(trimmed)) return trimmed;
+  try {
+    const url = new URL(normalizeUrlWithScheme(trimmed));
+    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
+    if (host === "facebook.com" || host === "fb.watch") {
+      const storyFbid = url.searchParams.get("story_fbid");
+      const pageId = url.searchParams.get("id");
+      const fbid = url.searchParams.get("fbid");
+      if (storyFbid && pageId) return `${pageId}_${storyFbid}`;
+      if (storyFbid) return storyFbid;
+      if (fbid) return fbid;
+      const parts = url.pathname.split("/").filter(Boolean);
+      const markerIdx = parts.findIndex((seg) =>
+        ["posts", "videos", "photos"].includes(seg)
+      );
+      if (markerIdx !== -1 && parts[markerIdx + 1]) {
+        return parts[markerIdx + 1];
+      }
+      if (parts.length === 1 && /^[a-zA-Z0-9._-]{4,}$/.test(parts[0])) {
+        return parts[0];
       }
     }
   } catch {

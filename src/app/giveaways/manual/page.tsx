@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Button, Card, Input, Textarea, ToggleSwitch } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
+import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
 import { useToast } from "@/components/ui/toast";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
 
@@ -19,7 +20,25 @@ export default function ManualGiveawayPage() {
   const [winnerCount, setWinnerCount] = React.useState(1);
   const [deduplicateUsers, setDeduplicateUsers] = React.useState(true);
   const [drawing, setDrawing] = React.useState(false);
+  const [flowOpen, setFlowOpen] = React.useState(false);
   const [result, setResult] = React.useState<GiveawayDrawLog | null>(null);
+
+  const parsedParticipants: GiveawayComment[] = React.useMemo(() => {
+    const lines = rawEntries
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    return lines.map((line, i) => {
+      const [u, ...rest] = line.split(",");
+      const username = (u || `entry_${i + 1}`).trim();
+      return {
+        id: `man-${i}`,
+        username: username.startsWith("@") ? username : `@${username}`,
+        commentText: rest.join(",").trim() || "Verified Manual Entry",
+        commentedAt: "2026-12-01T12:00:00.000Z",
+      };
+    });
+  }, [rawEntries]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -51,7 +70,7 @@ export default function ManualGiveawayPage() {
         id: `man-${i}`,
         username: username.startsWith("@") ? username : `@${username}`,
         commentText: rest.join(",").trim() || "Verified Manual Entry",
-        commentedAt: new Date().toISOString(),
+        commentedAt: "2026-12-01T12:00:00.000Z",
       };
     });
 
@@ -174,18 +193,48 @@ export default function ManualGiveawayPage() {
               description="Count each participant once"
             />
           </div>
-          <Button onClick={handleDraw} disabled={drawing} size="lg" className="mt-6 w-full">
-            {drawing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
+          <div className="mt-6 space-y-2">
+            <Button
+              onClick={() => setFlowOpen(true)}
+              disabled={parsedParticipants.length === 0}
+              size="lg"
+              className="w-full"
+            >
               <Sparkles className="h-4 w-4" />
-            )}
-            Run Secure Draw
-          </Button>
+              Launch Giveaway Popup &amp; Plot IDs
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleDraw}
+              disabled={drawing}
+              size="sm"
+              className="w-full"
+            >
+              {drawing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                "Quick Draw Without Popup"
+              )}
+            </Button>
+          </div>
         </Card>
       </div>
 
       {result && <WinnerCertificateCard draw={result} triggerConfetti />}
+
+      <GiveawayFlowModal
+        open={flowOpen}
+        onClose={() => setFlowOpen(false)}
+        platform="manual"
+        giveawayTitle={title}
+        prizeTitle={prize}
+        hostUsername="@LuckyArenaHost"
+        comments={parsedParticipants}
+        dataSource="manual_entry"
+        initialWinnerCount={winnerCount}
+        initialDeduplicate={deduplicateUsers}
+        onDrawCompleted={(d) => setResult(d)}
+      />
     </AppShell>
   );
 }

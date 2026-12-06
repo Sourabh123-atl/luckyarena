@@ -19,6 +19,12 @@ import {
   getOrCreateVerification,
 } from "../src/lib/security/risk-engine";
 import { runProtectedDraw } from "../src/lib/security/winner-protection";
+import { executeSecureDraw } from "../src/lib/rng";
+import {
+  extractFacebookPostId,
+  extractInstagramShortcode,
+  extractYouTubeVideoId,
+} from "../src/lib/utils";
 import type { GiveawayRuleConfig, PlatformStore } from "../src/lib/types";
 
 const STANDARD_RULES: GiveawayRuleConfig = {
@@ -500,5 +506,70 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(out.winnerVerifications.length, 1);
     assert.equal(out.winnerVerifications[0].postCheckPassed, false);
     assert.equal(out.winnerVerifications[0].status, "pending_review");
+  });
+
+  it("14. Draws backup substitutes, filters by minMentions & blockList, and assigns custom prizes", () => {
+    const res = executeSecureDraw({
+      winnerCount: 1,
+      substitutesCount: 2,
+      deduplicateUsers: true,
+      minMentions: 2,
+      blockList: ["@blocked_bot"],
+      prizesByRank: ["Grand Gold Pass"],
+      participants: [
+        {
+          id: "p1",
+          username: "@blocked_bot",
+          commentText: "@friend1 @friend2 let's win!",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "p2",
+          username: "@one_tag_only",
+          commentText: "@friend1 only one tag",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "p3",
+          username: "@valid_one",
+          commentText: "@alice @bob count me in",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "p4",
+          username: "@valid_two",
+          commentText: "@carol @dave @eve entering!",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "p5",
+          username: "@valid_three",
+          commentText: "@frank @grace joining",
+          commentedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    assert.equal(res.eligibleParticipants.length, 3);
+    assert.equal(res.winners.length, 1);
+    assert.equal(res.winners[0].prizeTitle, "Grand Gold Pass");
+    assert.equal(res.substitutes.length, 2);
+    assert.ok(res.filteredByBlockListCount >= 1);
+    assert.ok(res.filteredByMentionsCount >= 1);
+  });
+
+  it("15. Parses YouTube, Instagram, and Facebook URLs with or without schemes cleanly", () => {
+    assert.equal(
+      extractYouTubeVideoId("youtube.com/shorts/AhpptI7pTXQ?si=test"),
+      "AhpptI7pTXQ"
+    );
+    assert.equal(
+      extractInstagramShortcode("instagram.com/p/Df9ehC5y1Bg/?igsh=abc"),
+      "Df9ehC5y1Bg"
+    );
+    assert.equal(
+      extractFacebookPostId("https://www.facebook.com/luckyarena/posts/1234567890"),
+      "1234567890"
+    );
   });
 });

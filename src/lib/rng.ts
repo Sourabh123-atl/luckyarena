@@ -4,8 +4,14 @@ import type { GiveawayComment, GiveawayWinnerRecord } from "./types";
 export interface DrawOptions {
   participants: GiveawayComment[];
   winnerCount: number;
+  substitutesCount?: number;
   deduplicateUsers: boolean;
   requiredKeyword?: string;
+  requiredMention?: string;
+  minMentions?: number;
+  blockList?: string[];
+  bonusUsers?: string[];
+  prizesByRank?: string[];
   excludeUsernames?: string[];
   requireSubscriberOnly?: boolean;
 }
@@ -14,22 +20,37 @@ export interface DrawExecutionResult {
   totalImported: number;
   eligibleParticipants: GiveawayComment[];
   duplicatesRemoved: number;
+  filteredByMentionsCount: number;
+  filteredByBlockListCount: number;
   snapshotSha256: string;
   rngAlgorithm: "node:crypto.randomInt";
   winners: GiveawayWinnerRecord[];
+  substitutes: GiveawayWinnerRecord[];
   drawnAt: string;
+}
+
+export function countMentionsInText(text: string): number {
+  const matches = text.match(/(?:^|\s)@[a-zA-Z0-9._]{2,}/g);
+  return matches ? matches.length : 0;
 }
 
 /**
  * Cryptographically secure server-side random winner selection.
- * Creates an auditable SHA-256 snapshot of the eligible pool before drawing.
+ * Creates an auditable SHA-256 snapshot of the eligible pool before drawing,
+ * supports backup substitutes, mention counts, block lists, and custom prizes.
  */
 export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
   const {
     participants,
     winnerCount,
+    substitutesCount = 0,
     deduplicateUsers,
     requiredKeyword,
+    requiredMention,
+    minMentions = 0,
+    blockList = [],
+    bonusUsers = [],
+    prizesByRank = [],
     excludeUsernames = [],
     requireSubscriberOnly = false,
   } = options;
@@ -37,13 +58,41 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
   const excludedSet = new Set(
     excludeUsernames.map((u) => u.trim().toLowerCase().replace(/^@/, ""))
   );
+  const blockSet = new Set(
+    blockList.map((u) => u.trim().toLowerCase().replace(/^@/, "")).filter(Boolean)
+  );
+  const bonusSet = new Set(
+    bonusUsers.map((u) => u.trim().toLowerCase().replace(/^@/, "")).filter(Boolean)
+  );
+
   const keyword = requiredKeyword?.trim().toLowerCase() || "";
+  const mentionTarget = requiredMention
+    ? requiredMention.trim().toLowerCase().replace(/^@/, "")
+    : "";
+
+  let filteredByMentionsCount = 0;
+  let filteredByBlockListCount = 0;
 
   let filtered = participants.filter((p) => {
     const normUser = p.username.trim().toLowerCase().replace(/^@/, "");
     if (!normUser) return false;
     if (excludedSet.has(normUser)) return false;
+    if (blockSet.has(normUser)) {
+      filteredByBlockListCount += 1;
+      return false;
+    }
     if (keyword && !p.commentText.toLowerCase().includes(keyword)) return false;
+    if (
+      mentionTarget &&
+      !p.commentText.toLowerCase().includes(`@${mentionTarget}`)
+    ) {
+      filteredByMentionsCount += 1;
+      return false;
+    }
+    if (minMentions > 0 && countMentionsInText(p.commentText) < minMentions) {
+      filteredByMentionsCount += 1;
+      return false;
+    }
     if (requireSubscriberOnly && p.isSubscriber === false) return false;
     return true;
   });
@@ -73,35 +122,70 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     .update(canonicalPool)
     .digest("hex");
 
-  const actualCount = Math.min(Math.max(1, winnerCount), filtered.length);
-  const pool = [...filtered];
-  const winners: GiveawayWinnerRecord[] = [];
-
-  for (let i = 0; i < actualCount; i++) {
-    const idx = randomInt(0, pool.length);
-    const chosen = pool.splice(idx, 1)[0];
-    const code = `LA-${snapshotSha256.slice(0, 4).toUpperCase()}-${randomUUID()
-      .slice(0, 6)
-      .toUpperCase()}`;
-
-    winners.push({
-      id: randomUUID(),
-      rank: i + 1,
-      username: chosen.username,
-      avatarUrl: chosen.avatarUrl,
-      winningComment: chosen.commentText,
-      certificateCode: code,
-      claimed: false,
-    });
+  // Build weighted draw pool (1 ticket normally, 2 tickets when organizer grants explicit bonus)
+  const ticketPool: GiveawayComment[] = [];
+  for (const p of filtered) {
+    const key = p.username.trim().toLowerCase().replace(/^@/, "");
+    ticketPool.push(p);
+    if (bonusSet.has(key)) {
+      ticketPool.push(p);
+    }
   }
+
+  const pickDistinctFromPool = (
+    count: number,
+    isSubstitute: boolean
+  ): GiveawayWinnerRecord[] => {
+    const picked: GiveawayWinnerRecord[] = [];
+    for (let i = 0; i < count && ticketPool.length > 0; i++) {
+      const idx = randomInt(0, ticketPool.length);
+      const chosen = ticketPool[idx];
+      const chosenKey = chosen.username.trim().toLowerCase().replace(/^@/, "");
+      // Remove all tickets belonging to chosen winner so they cannot win twice in one draw
+      for (let j = ticketPool.length - 1; j >= 0; j--) {
+        const k = ticketPool[j].username.trim().toLowerCase().replace(/^@/, "");
+        if (k === chosenKey) ticketPool.splice(j, 1);
+      }
+
+      const code = `LA-${snapshotSha256.slice(0, 4).toUpperCase()}-${randomUUID()
+        .slice(0, 6)
+        .toUpperCase()}`;
+
+      picked.push({
+        id: randomUUID(),
+        rank: i + 1,
+        username: chosen.username,
+        platformAccountId: chosen.platformAccountId || chosen.authorChannelId,
+        avatarUrl: chosen.avatarUrl,
+        winningComment: chosen.commentText,
+        prizeTitle: !isSubstitute ? prizesByRank[i] || undefined : undefined,
+        isSubstitute,
+        certificateCode: code,
+        claimed: false,
+      });
+    }
+    return picked;
+  };
+
+  const mainCount = Math.min(Math.max(1, winnerCount), filtered.length);
+  const winners = pickDistinctFromPool(mainCount, false);
+  const subCount = Math.min(
+    Math.max(0, substitutesCount),
+    Math.max(0, filtered.length - winners.length)
+  );
+  const substitutes =
+    subCount > 0 ? pickDistinctFromPool(subCount, true) : [];
 
   return {
     totalImported: participants.length,
     eligibleParticipants: filtered,
     duplicatesRemoved,
+    filteredByMentionsCount,
+    filteredByBlockListCount,
     snapshotSha256,
     rngAlgorithm: "node:crypto.randomInt",
     winners,
+    substitutes,
     drawnAt: new Date().toISOString(),
   };
 }

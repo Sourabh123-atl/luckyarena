@@ -19,11 +19,19 @@ export interface ProtectedDrawParams {
   prizeTitle: string;
   platform: GiveawayPlatform;
   sourceUrl?: string;
+  thumbnailUrl?: string;
+  hostAvatarUrl?: string;
   hostUsername: string;
   participants: GiveawayComment[];
   winnerCount: number;
+  substitutesCount?: number;
   deduplicateUsers: boolean;
   requiredKeyword?: string;
+  requiredMention?: string;
+  minMentions?: number;
+  blockList?: string[];
+  bonusUsers?: string[];
+  prizesByRank?: string[];
   excludePreviousWinners: boolean;
   requireSubscriberOnly: boolean;
   dataSource: "official_api" | "csv_import" | "manual_entry" | "sample_dataset";
@@ -247,8 +255,14 @@ export async function runProtectedDraw(
   const result = executeSecureDraw({
     participants: preFilteredPool,
     winnerCount: params.winnerCount,
+    substitutesCount: params.substitutesCount || 0,
     deduplicateUsers: params.deduplicateUsers && !rules.allowMultipleEntries,
     requiredKeyword: params.requiredKeyword,
+    requiredMention: params.requiredMention,
+    minMentions: params.minMentions || 0,
+    blockList: params.blockList || [],
+    bonusUsers: params.bonusUsers || [],
+    prizesByRank: params.prizesByRank || [],
     excludeUsernames: [],
     requireSubscriberOnly: params.requireSubscriberOnly,
   });
@@ -293,6 +307,8 @@ export async function runProtectedDraw(
     giveawayTitle: params.giveawayTitle,
     platform: params.platform,
     sourceUrl: params.sourceUrl,
+    thumbnailUrl: params.thumbnailUrl,
+    hostAvatarUrl: params.hostAvatarUrl,
     prizeTitle: params.prizeTitle,
     hostUsername: params.hostUsername,
     totalImported: params.participants.length,
@@ -303,6 +319,7 @@ export async function runProtectedDraw(
     snapshotSha256: result.snapshotSha256,
     rngAlgorithm: result.rngAlgorithm,
     winners: result.winners,
+    substitutes: result.substitutes.length > 0 ? result.substitutes : undefined,
     drawnAt: result.drawnAt,
     dataSource: params.dataSource,
   };
