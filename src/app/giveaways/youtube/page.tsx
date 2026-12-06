@@ -22,6 +22,7 @@ import {
   ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
+import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { useToast } from "@/components/ui/toast";
 import { extractYouTubeVideoId } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -324,6 +325,12 @@ export default function YouTubeGiveawayPage() {
       title="YouTube Comment Picker"
       subtitle="Validate video IDs, import comments via YouTube Data API v3, filter duplicates, and draw verified winners"
     >
+      <GiveawayLaunchProfileBar
+        giveawayKey="gw-yt-live"
+        giveawayTitle={giveawayTitle}
+        prizeTitle={prizeTitle}
+        platform="youtube"
+      />
       {apiUnconfiguredMsg && (
         <ConfigNoticeBanner
           title={

@@ -3,7 +3,24 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createDefaultSiteAssets } from "./games";
 import { getSupabaseAdminClient } from "./supabase/admin";
-import type { PlatformStore, Tournament } from "./types";
+import type {
+  GiveawayRuleConfig,
+  ParticipantVerification,
+  PlatformStore,
+  SecurityAuditLog,
+  Tournament,
+} from "./types";
+
+export const DEFAULT_GIVEAWAY_RULES: GiveawayRuleConfig = {
+  verificationLevel: "standard",
+  minAccountAgeHours: 0,
+  onePerSocialAccount: true,
+  onePerUserAccount: true,
+  onePerVerifiedParticipant: true,
+  allowMultipleEntries: false,
+  highValueManualReview: false,
+  autoLaunchProfilePopup: true,
+};
 
 const V2_GAME_TOURNAMENTS: Tournament[] = [
   {
@@ -277,7 +294,92 @@ function migrateStoreV2(store: PlatformStore): { store: PlatformStore; changed: 
     store.seededV2 = true;
     changed = true;
   }
+
+  // Ensure Anti-Fraud & Security collections exist cleanly on hydrated stores
+  if (!store.defaultGiveawayRules) {
+    store.defaultGiveawayRules = { ...DEFAULT_GIVEAWAY_RULES };
+    changed = true;
+  }
+  if (!store.giveawayCampaigns) {
+    store.giveawayCampaigns = [
+      {
+        id: "gw-yt-001",
+        title: "Creator Studio Flagship Drop — Official Live Comment Draw",
+        platform: "youtube",
+        prizeTitle: "Collector Headset + 2x Battle Passes",
+        hostUsername: "@AureliusGaming",
+        status: "active",
+        rules: { ...DEFAULT_GIVEAWAY_RULES },
+        createdAt: "2026-11-24T10:00:00.000Z",
+      },
+      {
+        id: "gw-ig-001",
+        title: "LuckyArena Seasonal Merch & Esports Crate Giveaway",
+        platform: "instagram",
+        prizeTitle: "Signed Jersey + Creator Deskmat",
+        hostUsername: "@AureliusGaming",
+        status: "active",
+        rules: {
+          ...DEFAULT_GIVEAWAY_RULES,
+          verificationLevel: "high_value",
+          highValueManualReview: true,
+        },
+        createdAt: "2026-11-26T10:00:00.000Z",
+      },
+    ];
+    changed = true;
+  }
+  if (!store.participantVerifications) {
+    store.participantVerifications = store.users.map(
+      (u): ParticipantVerification => ({
+        userId: u.id,
+        level: u.role === "admin" ? "high_security" : u.isVerified ? "basic" : "none",
+        emailVerified: Boolean(u.isVerified),
+        emailVerifiedAt: u.isVerified ? u.createdAt : undefined,
+        phoneVerified: u.role === "admin",
+        phoneVerifiedAt: u.role === "admin" ? u.createdAt : undefined,
+        createdAt: u.createdAt,
+        updatedAt: u.createdAt,
+      })
+    );
+    changed = true;
+  }
+  const arrayKeys = [
+    "securitySessions",
+    "participantNetworkEvents",
+    "giveawayEntries",
+    "participantIdentityLinks",
+    "fraudDetectionEvents",
+    "fraudRiskScores",
+    "fraudReviewCases",
+    "fraudReviewEvidence",
+    "giveawayEligibilitySnapshots",
+    "giveawayExclusions",
+    "winnerVerifications",
+    "securityAuditLogs",
+  ] as const;
+  for (const key of arrayKeys) {
+    if (!Array.isArray(store[key])) {
+      (store as unknown as Record<string, unknown[]>)[key] = [];
+      changed = true;
+    }
+  }
   return { store, changed };
+}
+
+export function appendSecurityAuditLog(
+  store: PlatformStore,
+  entry: Omit<SecurityAuditLog, "id" | "createdAt">
+): void {
+  if (!store.securityAuditLogs) store.securityAuditLogs = [];
+  store.securityAuditLogs.unshift({
+    id: `saud-${randomUUID().slice(0, 8)}`,
+    createdAt: new Date().toISOString(),
+    ...entry,
+  });
+  if (store.securityAuditLogs.length > 400) {
+    store.securityAuditLogs = store.securityAuditLogs.slice(0, 400);
+  }
 }
 
 const DATA_DIR = process.env.VERCEL
@@ -285,8 +387,8 @@ const DATA_DIR = process.env.VERCEL
   : path.join(process.cwd(), "data");
 const STORE_PATH = path.join(DATA_DIR, "luckyarena-store.json");
 
-function createInitialStore(): PlatformStore {
-  return {
+export function createInitialStore(): PlatformStore {
+  return migrateStoreV2({
     seededV2: true,
     siteAssets: createDefaultSiteAssets(),
     customGames: [],
@@ -1178,7 +1280,7 @@ function createInitialStore(): PlatformStore {
         createdAt: "2026-11-29T19:05:00.000Z",
       },
     ],
-  };
+  }).store;
 }
 
 export async function readStore(): Promise<PlatformStore> {

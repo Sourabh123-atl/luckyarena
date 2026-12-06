@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { getSupabaseServerClient } from "./supabase/server";
 
 export const SESSION_COOKIE_NAME = "luckyarena_session";
 
@@ -64,6 +65,26 @@ export function verifySessionToken(token: string): SessionPayload | null {
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-  return verifySessionToken(token);
+  if (token) {
+    const parsed = verifySessionToken(token);
+    if (parsed) return parsed;
+  }
+
+  try {
+    const supabase = await getSupabaseServerClient();
+    if (supabase) {
+      const { data } = await supabase.auth.getUser();
+      if (data.user) {
+        return {
+          userId: data.user.id,
+          role:
+            (data.user.user_metadata?.role as SessionPayload["role"]) || "user",
+          exp: Date.now() + 3600 * 1000,
+        };
+      }
+    }
+  } catch {
+    // Graceful fallback
+  }
+  return null;
 }

@@ -120,6 +120,13 @@ export function Navbar() {
                   <Trophy className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />
                   <span>Manual Entry / CSV Picker</span>
                 </Link>
+                <Link
+                  href="/giveaways/campaigns"
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#F5F5FF] hover:bg-[#26234A]"
+                >
+                  <Shield className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  <span>Verified Giveaway Campaigns</span>
+                </Link>
                 <div className="my-1.5 h-px bg-[#302D55]" />
                 <Link
                   href="/giveaways/history"

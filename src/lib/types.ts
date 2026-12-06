@@ -38,11 +38,247 @@ export interface ContactMessage {
 export interface ConnectedAccount {
   id: string;
   userId: string;
-  platform: "youtube" | "instagram" | "google" | "supercell";
+  platform: "youtube" | "instagram" | "facebook" | "google" | "supercell";
+  platformAccountId?: string;
   handle: string;
   accountType: string;
+  verificationStatus?: "verified_oauth" | "self_reported" | "unavailable" | "revoked";
+  verificationSource?: string;
+  verifiedAt?: string;
   connectedAt: string;
   status: "connected" | "requires_reauth";
+}
+
+export type VerificationLevelRequired =
+  | "none"
+  | "basic"
+  | "standard"
+  | "high_security"
+  | "high_value";
+
+export type RiskLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export interface GiveawayRuleConfig {
+  verificationLevel: VerificationLevelRequired;
+  minAccountAgeHours: number;
+  onePerSocialAccount: boolean;
+  onePerUserAccount: boolean;
+  onePerVerifiedParticipant: boolean;
+  allowMultipleEntries: boolean;
+  highValueManualReview: boolean;
+  autoLaunchProfilePopup: boolean;
+}
+
+export interface GiveawayCampaign {
+  id: string;
+  title: string;
+  platform: GiveawayPlatform;
+  prizeTitle: string;
+  sourceUrl?: string;
+  hostUsername: string;
+  status: "active" | "held" | "completed";
+  rules: GiveawayRuleConfig;
+  createdAt: string;
+}
+
+export interface ParticipantVerification {
+  userId: string;
+  level: "none" | "basic" | "standard" | "high_security";
+  emailVerified: boolean;
+  emailVerifiedAt?: string;
+  captchaVerifiedAt?: string;
+  phoneMasked?: string;
+  phoneVerified: boolean;
+  phoneVerifiedAt?: string;
+  pendingPhoneOtpHash?: string;
+  pendingPhoneOtpExpiresAt?: string;
+  pendingEmailCodeHash?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SecuritySessionRecord {
+  id: string;
+  sessionKey: string;
+  userId: string;
+  userAgentFamily: string;
+  createdIpHash: string;
+  lastIpHash: string;
+  networkBucket: string;
+  accountIdsSeen: string[];
+  switchedAccountsCount: number;
+  isRevoked: boolean;
+  revokedAt?: string;
+  lastActiveAt: string;
+  createdAt: string;
+}
+
+export interface ParticipantNetworkEvent {
+  id: string;
+  userId?: string;
+  sessionId?: string;
+  ipHash: string;
+  networkBucket: string;
+  countryCode?: string;
+  isVpnOrProxySuspected: boolean;
+  intelProviderStatus: "configured" | "unavailable";
+  eventType: "register" | "login" | "entry" | "verification" | "api_burst";
+  createdAt: string;
+}
+
+export interface GiveawayEntryRecord {
+  id: string;
+  giveawayId: string;
+  userId?: string;
+  sessionId?: string;
+  connectedSocialId?: string;
+  platform: GiveawayPlatform;
+  platformAccountId?: string;
+  externalCommentId?: string;
+  handleNormalized: string;
+  commentText: string;
+  status: "eligible" | "held" | "rejected" | "excluded";
+  riskLevel: RiskLevel;
+  riskScore: number;
+  ruleApplied?: string;
+  createdAt: string;
+}
+
+export interface ParticipantIdentityLink {
+  id: string;
+  primaryUserId: string;
+  linkedUserId: string;
+  linkReason: string;
+  confidenceScore: number;
+  isConfirmedSamePerson: boolean;
+  verifiedBy?: string;
+  createdAt: string;
+}
+
+export interface FraudDetectionEvent {
+  id: string;
+  userId?: string;
+  giveawayId?: string;
+  entryId?: string;
+  sessionId?: string;
+  ruleId: string;
+  signalType: string;
+  severity: RiskLevel;
+  scoreDelta: number;
+  isWeakSignal: boolean;
+  explanation: string;
+  evidence?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface FraudRiskScoreRecord {
+  id: string;
+  userId?: string;
+  giveawayId?: string;
+  entryId?: string;
+  totalScore: number;
+  riskLevel: RiskLevel;
+  signals: Array<{
+    ruleId: string;
+    signalType: string;
+    scoreDelta: number;
+    isWeakSignal: boolean;
+    explanation: string;
+  }>;
+  evaluatedAt: string;
+}
+
+export interface FraudReviewEvidence {
+  id: string;
+  caseId: string;
+  eventId?: string;
+  signalType: string;
+  label: string;
+  detail: string;
+  createdAt: string;
+}
+
+export interface FraudReviewCase {
+  id: string;
+  giveawayId?: string;
+  entryId?: string;
+  userId?: string;
+  handle?: string;
+  status:
+    | "open"
+    | "additional_verification_requested"
+    | "released"
+    | "rejected"
+    | "appealed"
+    | "appeal_approved"
+    | "appeal_denied";
+  riskLevel: RiskLevel;
+  riskScore: number;
+  summary: string;
+  appealMessage?: string;
+  appealedAt?: string;
+  adminDecision?: string;
+  adminReason?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  createdAt: string;
+}
+
+export interface GiveawayEligibilitySnapshot {
+  id: string;
+  giveawayId: string;
+  drawId: string;
+  totalEntries: number;
+  eligibleCount: number;
+  heldCount: number;
+  excludedCount: number;
+  duplicateSocialBlocked: number;
+  snapshotSha256: string;
+  ruleConfig: GiveawayRuleConfig;
+  createdAt: string;
+}
+
+export interface GiveawayExclusionRecord {
+  id: string;
+  giveawayId: string;
+  snapshotId: string;
+  entryId?: string;
+  userId?: string;
+  handle: string;
+  reasonCode: string;
+  reasonDetail: string;
+  evidenceRef?: string;
+  createdAt: string;
+}
+
+export interface WinnerVerificationRecord {
+  id: string;
+  drawId: string;
+  winnerId: string;
+  userId?: string;
+  handle: string;
+  preCheckPassed: boolean;
+  postCheckPassed: boolean;
+  socialOwnershipStatus: "verified_oauth" | "self_reported" | "unavailable" | "mismatch";
+  verificationLevel: "none" | "basic" | "standard" | "high_security";
+  status: "pending_review" | "verified" | "disqualified" | "appealed";
+  notes: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  createdAt: string;
+}
+
+export interface SecurityAuditLog {
+  id: string;
+  actorUserId?: string;
+  actorUsername: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  reason?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
 }
 
 export type GiveawayPlatform =
@@ -55,6 +291,9 @@ export type GiveawayPlatform =
 export interface GiveawayComment {
   id: string;
   externalCommentId?: string;
+  authorChannelId?: string;
+  platformAccountId?: string;
+  userId?: string;
   username: string;
   displayName?: string;
   avatarUrl?: string;
@@ -395,4 +634,20 @@ export interface PlatformStore {
   auditLogs: AuditLogEntry[];
   siteAssets?: SiteAssets;
   customGames?: GameConfig[];
+  // Anti-fraud & verification collections
+  defaultGiveawayRules?: GiveawayRuleConfig;
+  giveawayCampaigns?: GiveawayCampaign[];
+  participantVerifications?: ParticipantVerification[];
+  securitySessions?: SecuritySessionRecord[];
+  participantNetworkEvents?: ParticipantNetworkEvent[];
+  giveawayEntries?: GiveawayEntryRecord[];
+  participantIdentityLinks?: ParticipantIdentityLink[];
+  fraudDetectionEvents?: FraudDetectionEvent[];
+  fraudRiskScores?: FraudRiskScoreRecord[];
+  fraudReviewCases?: FraudReviewCase[];
+  fraudReviewEvidence?: FraudReviewEvidence[];
+  giveawayEligibilitySnapshots?: GiveawayEligibilitySnapshot[];
+  giveawayExclusions?: GiveawayExclusionRecord[];
+  winnerVerifications?: WinnerVerificationRecord[];
+  securityAuditLogs?: SecurityAuditLog[];
 }

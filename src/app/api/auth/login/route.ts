@@ -4,7 +4,19 @@ import {
   signSessionToken,
   verifyPassword,
 } from "@/lib/auth";
-import { readStore } from "@/lib/store";
+import {
+  SECURITY_SESSION_COOKIE,
+  getOrCreateSessionKeyFromCookies,
+  parseUserAgentFamily,
+  recordSessionActivity,
+  signSessionKeyCookie,
+} from "@/lib/security/session-security";
+import {
+  analyzeAndRecordNetworkRisk,
+  extractRequestNetworkContext,
+} from "@/lib/security/network-risk";
+import { checkRateLimit } from "@/lib/security/captcha-and-ratelimit";
+import { appendSecurityAuditLog, readStore, writeStore } from "@/lib/store";
 
 export async function POST(request: Request) {
   try {
@@ -19,6 +31,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const netCtx = extractRequestNetworkContext(request);
+    const rate = checkRateLimit(
+      `login:${netCtx.networkBucket}:${email}`,
+      10,
+      10 * 60 * 1000
+    );
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: `Too many sign-in attempts. Please wait ${rate.retryAfterSeconds}s.`,
+        },
+        { status: 429 }
+      );
+    }
+
     const store = await readStore();
     const user = store.users.find((u) => u.email.toLowerCase() === email);
     if (!user) {
@@ -29,7 +56,10 @@ export async function POST(request: Request) {
     }
     if (user.isSuspended) {
       return NextResponse.json(
-        { error: "This account is currently suspended." },
+        {
+          error:
+            "This account is suspended due to confirmed abuse. Submit a support appeal if you believe this is an error.",
+        },
         { status: 403 }
       );
     }
@@ -48,6 +78,48 @@ export async function POST(request: Request) {
       );
     }
 
+    const { sessionKey } = await getOrCreateSessionKeyFromCookies();
+    const sessResult = recordSessionActivity(store, {
+      sessionKey,
+      userId: user.id,
+      userAgentFamily: parseUserAgentFamily(request.headers.get("user-agent")),
+      ipHash: netCtx.ipHash,
+      networkBucket: netCtx.networkBucket,
+    });
+
+    if (sessResult.revoked) {
+      return NextResponse.json(
+        {
+          error:
+            "This session was revoked by the account holder. Please clear cookies or open a fresh session.",
+        },
+        { status: 401 }
+      );
+    }
+
+    const netResult = analyzeAndRecordNetworkRisk(store, {
+      userId: user.id,
+      sessionId: sessResult.session.id,
+      networkContext: netCtx,
+      eventType: "login",
+    });
+
+    const events = [...sessResult.events, ...netResult.events];
+    if (events.length > 0) {
+      if (!store.fraudDetectionEvents) store.fraudDetectionEvents = [];
+      store.fraudDetectionEvents.unshift(...events);
+      appendSecurityAuditLog(store, {
+        actorUserId: user.id,
+        actorUsername: user.username,
+        actorRole: user.role,
+        action: "LOGIN_SECURITY_SIGNAL",
+        targetType: "session",
+        targetId: sessResult.session.id,
+        metadata: { signals: events.map((e) => e.ruleId) },
+      });
+    }
+    await writeStore(store);
+
     const token = signSessionToken({
       userId: user.id,
       role: user.role,
@@ -55,13 +127,32 @@ export async function POST(request: Request) {
     });
 
     const safeUser = { ...user, passwordHash: undefined };
-    const response = NextResponse.json({ user: safeUser });
+    const response = NextResponse.json({
+      user: safeUser,
+      sessionId: sessResult.session.id,
+      sharedSessionNotice:
+        sessResult.session.switchedAccountsCount >= 1
+          ? "Shared browser session detected; security checks remain active without penalizing genuine shared devices."
+          : undefined,
+    });
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 7 * 24 * 60 * 60,
     });
+    response.cookies.set(
+      SECURITY_SESSION_COOKIE,
+      signSessionKeyCookie(sessionKey),
+      {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 30 * 24 * 60 * 60,
+      }
+    );
     return response;
   } catch (err) {
     return NextResponse.json(

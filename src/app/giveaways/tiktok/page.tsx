@@ -12,6 +12,7 @@ import {
   ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
+import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { useToast } from "@/components/ui/toast";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
 
@@ -102,6 +103,12 @@ export default function TikTokGiveawayPage() {
       title="TikTok Comment Picker"
       subtitle="Import TikTok comment exports or paste entries to pick verified winners"
     >
+      <GiveawayLaunchProfileBar
+        giveawayKey="gw-tt-live"
+        giveawayTitle={title}
+        prizeTitle={prize}
+        platform="tiktok"
+      />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4 p-6 lg:col-span-2">
           <div className="flex items-center justify-between gap-2.5">

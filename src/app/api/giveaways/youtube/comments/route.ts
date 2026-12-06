@@ -105,6 +105,8 @@ export async function POST(request: Request) {
                 comments.push({
                   id: top.id,
                   externalCommentId: top.id,
+                  authorChannelId: s.authorChannelId?.value || undefined,
+                  platformAccountId: s.authorChannelId?.value || undefined,
                   username: s.authorDisplayName || "YouTube User",
                   displayName: s.authorDisplayName || "YouTube User",
                   avatarUrl: s.authorProfileImageUrl,
@@ -156,6 +158,8 @@ export async function POST(request: Request) {
         comments.push({
           id: top.id,
           externalCommentId: top.id,
+          authorChannelId: s.authorChannelId?.value || undefined,
+          platformAccountId: s.authorChannelId?.value || undefined,
           username: s.authorDisplayName || "YouTube User",
           displayName: s.authorDisplayName || "YouTube User",
           avatarUrl: s.authorProfileImageUrl,

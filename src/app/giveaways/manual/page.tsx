@@ -5,6 +5,7 @@ import { Loader2, Sparkles, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button, Card, Input, Textarea, ToggleSwitch } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
+import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { useToast } from "@/components/ui/toast";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
 
@@ -91,6 +92,12 @@ export default function ManualGiveawayPage() {
       title="Manual & CSV Giveaway"
       subtitle="Upload CSV exports or paste participant handles for cryptographically verified draws"
     >
+      <GiveawayLaunchProfileBar
+        giveawayKey="gw-man-live"
+        giveawayTitle={title}
+        prizeTitle={prize}
+        platform="manual"
+      />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4 p-6 lg:col-span-2">
           <div className="grid gap-4 sm:grid-cols-2">

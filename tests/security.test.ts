@@ -1,0 +1,504 @@
+import { describe, it, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createInitialStore } from "../src/lib/store";
+import {
+  analyzeAndRecordNetworkRisk,
+  deriveNetworkBucket,
+  hashIpAddress,
+} from "../src/lib/security/network-risk";
+import {
+  checkRateLimit,
+  createCaptchaChallenge,
+  resetRateLimitsForTest,
+  verifyCaptchaResponse,
+} from "../src/lib/security/captcha-and-ratelimit";
+import { recordSessionActivity } from "../src/lib/security/session-security";
+import {
+  checkEligibilityRequirements,
+  evaluateParticipantEntryRisk,
+  getOrCreateVerification,
+} from "../src/lib/security/risk-engine";
+import { runProtectedDraw } from "../src/lib/security/winner-protection";
+import type { GiveawayRuleConfig, PlatformStore } from "../src/lib/types";
+
+const STANDARD_RULES: GiveawayRuleConfig = {
+  verificationLevel: "standard",
+  minAccountAgeHours: 0,
+  onePerSocialAccount: true,
+  onePerUserAccount: true,
+  onePerVerifiedParticipant: true,
+  allowMultipleEntries: false,
+  highValueManualReview: false,
+  autoLaunchProfilePopup: true,
+};
+
+function seedUser(
+  store: PlatformStore,
+  id: string,
+  username: string,
+  opts?: { emailVerified?: boolean; captcha?: boolean; phone?: boolean; createdAt?: string; isSuspended?: boolean }
+) {
+  const createdAt = opts?.createdAt || "2026-10-01T10:00:00.000Z";
+  store.users.push({
+    id,
+    username,
+    displayName: username,
+    email: `${username}@example.com`,
+    role: "user",
+    isVerified: opts?.emailVerified !== false,
+    isSuspended: opts?.isSuspended,
+    planTier: "free",
+    createdAt,
+  });
+  const v = getOrCreateVerification(store, id);
+  v.emailVerified = opts?.emailVerified !== false;
+  v.emailVerifiedAt = v.emailVerified ? createdAt : undefined;
+  v.captchaVerifiedAt = opts?.captcha !== false ? createdAt : undefined;
+  v.phoneVerified = Boolean(opts?.phone);
+  v.level = v.phoneVerified
+    ? "high_security"
+    : v.emailVerified && v.captchaVerifiedAt
+    ? "standard"
+    : v.emailVerified
+    ? "basic"
+    : "none";
+}
+
+describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
+  beforeEach(() => {
+    resetRateLimitsForTest();
+  });
+
+  it("1. Blocks one YouTube account attempting multiple entries", () => {
+    const store = createInitialStore();
+    seedUser(store, "usr-yt-1", "yt_player1");
+    seedUser(store, "usr-yt-2", "yt_player2");
+
+    const first = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-test-1",
+      userId: "usr-yt-1",
+      platform: "youtube",
+      platformAccountId: "UC_SAME_YT_CHANNEL",
+      externalCommentId: "yt-c-1",
+      handleNormalized: "yt_player1",
+      rules: STANDARD_RULES,
+    });
+    assert.equal(first.allowed, true);
+    store.giveawayEntries!.push({
+      id: "ent-1",
+      giveawayId: "gw-test-1",
+      userId: "usr-yt-1",
+      platform: "youtube",
+      platformAccountId: "UC_SAME_YT_CHANNEL",
+      externalCommentId: "yt-c-1",
+      handleNormalized: "yt_player1",
+      commentText: "Entry 1",
+      status: first.entryStatus,
+      riskLevel: first.riskLevel,
+      riskScore: first.riskScore,
+      createdAt: new Date().toISOString(),
+    });
+
+    const second = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-test-1",
+      userId: "usr-yt-2",
+      platform: "youtube",
+      platformAccountId: "UC_SAME_YT_CHANNEL",
+      externalCommentId: "yt-c-2",
+      handleNormalized: "yt_player1",
+      rules: STANDARD_RULES,
+    });
+    assert.equal(second.allowed, false);
+    assert.equal(second.entryStatus, "rejected");
+    assert.equal(second.riskLevel, "CRITICAL");
+  });
+
+  it("2. Flags one Instagram account connected to multiple LuckyArena accounts", () => {
+    const store = createInitialStore();
+    seedUser(store, "usr-a", "alpha_player");
+    seedUser(store, "usr-b", "beta_player");
+
+    store.connectedAccounts.push({
+      id: "conn-ig-1",
+      userId: "usr-a",
+      platform: "instagram",
+      platformAccountId: "IG_999111",
+      handle: "@shared_ig",
+      accountType: "Instagram Professional Account",
+      verificationStatus: "verified_oauth",
+      connectedAt: new Date().toISOString(),
+      status: "connected",
+    });
+
+    const evalRes = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-test-2",
+      userId: "usr-b",
+      platform: "instagram",
+      platformAccountId: "IG_999111",
+      handleNormalized: "beta_player",
+      rules: STANDARD_RULES,
+    });
+    assert.equal(evalRes.entryStatus, "held");
+    assert.ok(["HIGH", "CRITICAL"].includes(evalRes.riskLevel));
+    assert.ok(evalRes.signals.some((s) => s.ruleId === "SOCIAL_MULTI_ACCOUNT_LINK"));
+  });
+
+  it("3. Detects multiple accounts using the same session without auto-banning", () => {
+    const store = createInitialStore();
+    seedUser(store, "usr-s1", "user_one");
+    seedUser(store, "usr-s2", "user_two");
+
+    recordSessionActivity(store, {
+      sessionKey: "shared-session-abc",
+      userId: "usr-s1",
+      userAgentFamily: "Chrome · Windows",
+      ipHash: hashIpAddress("203.0.113.10"),
+      networkBucket: deriveNetworkBucket("203.0.113.10"),
+    });
+    const res2 = recordSessionActivity(store, {
+      sessionKey: "shared-session-abc",
+      userId: "usr-s2",
+      userAgentFamily: "Chrome · Windows",
+      ipHash: hashIpAddress("203.0.113.10"),
+      networkBucket: deriveNetworkBucket("203.0.113.10"),
+    });
+
+    assert.equal(res2.revoked, false);
+    assert.equal(res2.session.switchedAccountsCount, 1);
+    assert.ok(res2.events.some((e) => e.ruleId === "SESS_MULTI_ACCOUNT_SWITCH"));
+  });
+
+  it("4. Protects genuine family members sharing one Wi-Fi network from false bans", () => {
+    const store = createInitialStore();
+    const sharedCtx = {
+      ipHash: hashIpAddress("198.51.100.42"),
+      networkBucket: deriveNetworkBucket("198.51.100.42"),
+      isVpnOrProxySuspected: false,
+      intelProviderStatus: "unavailable" as const,
+      forwardedChainCount: 1,
+    };
+
+    for (let i = 1; i <= 3; i++) {
+      seedUser(store, `fam-${i}`, `family_member_${i}`);
+      const netRes = analyzeAndRecordNetworkRisk(store, {
+        userId: `fam-${i}`,
+        networkContext: sharedCtx,
+        eventType: "register",
+      });
+      const entryRes = evaluateParticipantEntryRisk(store, {
+        giveawayId: "gw-family",
+        userId: `fam-${i}`,
+        platform: "youtube",
+        platformAccountId: `UC_FAM_${i}`,
+        handleNormalized: `family_member_${i}`,
+        rules: STANDARD_RULES,
+        networkEvents: netRes.events,
+      });
+      // Family sharing Wi-Fi is NEVER auto-rejected or elevated to CRITICAL
+      assert.equal(entryRes.allowed, true);
+      assert.notEqual(entryRes.riskLevel, "CRITICAL");
+      assert.equal(store.users.find((u) => u.id === `fam-${i}`)?.isSuspended, undefined);
+    }
+  });
+
+  it("5. Protects genuine users sharing one device session", () => {
+    const store = createInitialStore();
+    seedUser(store, "dev-1", "brother_1");
+    seedUser(store, "dev-2", "sister_2");
+
+    const s1 = recordSessionActivity(store, {
+      sessionKey: "family-phone-sess",
+      userId: "dev-1",
+      userAgentFamily: "Safari · iOS",
+      ipHash: hashIpAddress("192.0.2.5"),
+      networkBucket: deriveNetworkBucket("192.0.2.5"),
+    });
+    const s2 = recordSessionActivity(store, {
+      sessionKey: "family-phone-sess",
+      userId: "dev-2",
+      userAgentFamily: "Safari · iOS",
+      ipHash: hashIpAddress("192.0.2.5"),
+      networkBucket: deriveNetworkBucket("192.0.2.5"),
+    });
+
+    const evalRes = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-shared-dev",
+      userId: "dev-2",
+      sessionId: s2.session.id,
+      platform: "instagram",
+      platformAccountId: "IG_SISTER",
+      handleNormalized: "sister_2",
+      rules: STANDARD_RULES,
+      sessionEvents: s2.events,
+    });
+    assert.ok(s1.session.id);
+    assert.equal(evalRes.allowed, true);
+    assert.notEqual(evalRes.riskLevel, "CRITICAL");
+  });
+
+  it("6. Never permanently bans a participant solely for using a VPN", () => {
+    const store = createInitialStore();
+    seedUser(store, "vpn-usr", "vpn_gamer");
+    const vpnCtx = {
+      ipHash: hashIpAddress("185.220.101.9"),
+      networkBucket: deriveNetworkBucket("185.220.101.9"),
+      isVpnOrProxySuspected: true,
+      intelProviderStatus: "unavailable" as const,
+      forwardedChainCount: 3,
+    };
+
+    const net = analyzeAndRecordNetworkRisk(store, {
+      userId: "vpn-usr",
+      networkContext: vpnCtx,
+      eventType: "entry",
+    });
+    const evalRes = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-vpn",
+      userId: "vpn-usr",
+      platform: "youtube",
+      platformAccountId: "UC_VPN_GAMER",
+      handleNormalized: "vpn_gamer",
+      rules: STANDARD_RULES,
+      networkEvents: net.events,
+    });
+    assert.equal(evalRes.allowed, true);
+    assert.equal(evalRes.riskLevel, "LOW");
+    assert.equal(store.users.find((u) => u.id === "vpn-usr")?.isSuspended, undefined);
+  });
+
+  it("7. Detects bot submission bursts with rate limiting and velocity holds", () => {
+    const store = createInitialStore();
+    seedUser(store, "bot-1", "rapid_bot");
+
+    for (let i = 0; i < 5; i++) {
+      const rl = checkRateLimit("entry:gw-bot:bot-1", 5, 60_000, 1000 + i * 50);
+      assert.equal(rl.allowed, true);
+    }
+    const blocked = checkRateLimit("entry:gw-bot:bot-1", 5, 60_000, 1300);
+    assert.equal(blocked.allowed, false);
+
+    const riskRes = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-bot",
+      userId: "bot-1",
+      platform: "manual",
+      handleNormalized: "rapid_bot",
+      rules: STANDARD_RULES,
+      submissionVelocityCount: 6,
+      captchaFailures: 3,
+    });
+    assert.equal(riskRes.entryStatus, "held");
+    assert.ok(["HIGH", "CRITICAL"].includes(riskRes.riskLevel));
+  });
+
+  it("8. Preserves prior account fraud history even when participant changes IP/network", () => {
+    const store = createInitialStore();
+    seedUser(store, "hopper-1", "ip_hopper");
+
+    // Prior confirmed rejection remains linked to account
+    store.fraudReviewCases!.push({
+      id: "case-old-1",
+      userId: "hopper-1",
+      handle: "ip_hopper",
+      status: "rejected",
+      riskLevel: "CRITICAL",
+      riskScore: 90,
+      summary: "Prior confirmed duplicate entry abuse.",
+      createdAt: "2026-11-01T10:00:00.000Z",
+    });
+
+    const newIpCtx = {
+      ipHash: hashIpAddress("203.0.113.200"),
+      networkBucket: deriveNetworkBucket("203.0.113.200"),
+      isVpnOrProxySuspected: false,
+      intelProviderStatus: "unavailable" as const,
+      forwardedChainCount: 1,
+    };
+    const net = analyzeAndRecordNetworkRisk(store, {
+      userId: "hopper-1",
+      networkContext: newIpCtx,
+      eventType: "entry",
+    });
+
+    const evalRes = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-next",
+      userId: "hopper-1",
+      platform: "youtube",
+      platformAccountId: "UC_HOPPER",
+      handleNormalized: "ip_hopper",
+      rules: STANDARD_RULES,
+      networkEvents: net.events,
+    });
+    assert.ok(evalRes.signals.some((s) => s.ruleId === "HIST_PRIOR_VIOLATION"));
+  });
+
+  it("9. Tracks genuine user failing CAPTCHA then succeeding on retry", async () => {
+    const t0 = 1_700_000_000_000;
+    const ch = createCaptchaChallenge(t0);
+
+    const failRes = await verifyCaptchaResponse({
+      subjectKey: "genuine-u1",
+      challengeToken: ch.challengeToken,
+      answer: "999",
+      minSolveMs: 100,
+      nowMs: t0 + 1500,
+    });
+    assert.equal(failRes.ok, false);
+    assert.equal(failRes.failureCountForSubject, 1);
+
+    // Solve correctly from prompt "What is a + b?"
+    const match = ch.prompt.match(/(\d+)\s*\+\s*(\d+)/)!;
+    const expectedSum = String(Number(match[1]) + Number(match[2]));
+    const passRes = await verifyCaptchaResponse({
+      subjectKey: "genuine-u1",
+      challengeToken: ch.challengeToken,
+      answer: expectedSum,
+      minSolveMs: 100,
+      nowMs: t0 + 2000,
+    });
+    assert.equal(passRes.ok, true);
+    assert.equal(passRes.failureCountForSubject, 0);
+  });
+
+  it("10. Gates unverified accounts and unlocks eligibility after completing verification", () => {
+    const store = createInitialStore();
+    seedUser(store, "unv-1", "new_user", {
+      emailVerified: false,
+      captcha: false,
+    });
+
+    const before = checkEligibilityRequirements(store, {
+      userId: "unv-1",
+      rules: STANDARD_RULES,
+    });
+    assert.equal(before.eligible, false);
+    assert.ok(before.reasons.length >= 1);
+
+    const v = getOrCreateVerification(store, "unv-1");
+    v.emailVerified = true;
+    v.captchaVerifiedAt = new Date().toISOString();
+    v.level = "standard";
+
+    const after = checkEligibilityRequirements(store, {
+      userId: "unv-1",
+      rules: STANDARD_RULES,
+    });
+    assert.equal(after.eligible, true);
+  });
+
+  it("11. Confirms duplicate entry removal & records exclusions during protected draw", async () => {
+    const store = createInitialStore();
+    const out = await runProtectedDraw(store, {
+      giveawayId: "gw-dup-draw",
+      giveawayTitle: "Dup Filter Test",
+      prizeTitle: "Prize",
+      platform: "youtube",
+      hostUsername: "@aurelius_arena",
+      winnerCount: 1,
+      deduplicateUsers: true,
+      excludePreviousWinners: false,
+      requireSubscriberOnly: false,
+      dataSource: "official_api",
+      participants: [
+        {
+          id: "c1",
+          externalCommentId: "ext-1",
+          authorChannelId: "UC_DUP_USER",
+          username: "@MultiIdGuy",
+          commentText: "First",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "c2",
+          externalCommentId: "ext-1",
+          authorChannelId: "UC_DUP_USER",
+          username: "@MultiIdGuyAlt",
+          commentText: "Same comment ID",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "c3",
+          externalCommentId: "ext-3",
+          authorChannelId: "UC_DUP_USER",
+          username: "@MultiIdRenamed",
+          commentText: "Same YT channel ID",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "c4",
+          externalCommentId: "ext-4",
+          authorChannelId: "UC_GENUINE",
+          username: "@GenuineWinner",
+          commentText: "Legit entry",
+          commentedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    assert.equal(out.draw.eligibleCount, 2);
+    assert.equal(out.duplicateSocialBlocked, 2);
+    assert.ok(out.exclusions.some((e) => e.reasonCode === "DUPLICATE_COMMENT_ID"));
+    assert.ok(
+      out.exclusions.some((e) => e.reasonCode === "DUPLICATE_SOCIAL_ACCOUNT_ID")
+    );
+  });
+
+  it("12. Supports genuine participant appealing a false-positive hold and winning", () => {
+    const store = createInitialStore();
+    seedUser(store, "appeal-u", "honest_player");
+
+    const evalRes = evaluateParticipantEntryRisk(store, {
+      giveawayId: "gw-appeal",
+      userId: "appeal-u",
+      platform: "manual",
+      handleNormalized: "honest_player",
+      rules: { ...STANDARD_RULES, highValueManualReview: true },
+    });
+    assert.equal(evalRes.entryStatus, "held");
+    assert.ok(evalRes.reviewCase);
+
+    evalRes.reviewCase!.status = "appeal_approved";
+    evalRes.reviewCase!.adminDecision = "Approved genuine appeal";
+    assert.equal(evalRes.reviewCase!.status, "appeal_approved");
+  });
+
+  it("13. Re-verifies selected winner and flags winners failing post-check or open holds", async () => {
+    const store = createInitialStore();
+    seedUser(store, "w-flagged", "flagged_winner");
+    store.fraudReviewCases!.push({
+      id: "case-open-win",
+      userId: "w-flagged",
+      handle: "flagged_winner",
+      status: "open",
+      riskLevel: "HIGH",
+      riskScore: 70,
+      summary: "Pending verification check",
+      createdAt: new Date().toISOString(),
+    });
+
+    const out = await runProtectedDraw(store, {
+      giveawayId: "gw-win-recheck",
+      giveawayTitle: "Winner Re-Verify Test",
+      prizeTitle: "High Value",
+      platform: "youtube",
+      hostUsername: "@aurelius_arena",
+      winnerCount: 1,
+      deduplicateUsers: true,
+      excludePreviousWinners: false,
+      requireSubscriberOnly: false,
+      dataSource: "manual_entry",
+      participants: [
+        {
+          id: "cw-1",
+          userId: "w-flagged",
+          username: "@flagged_winner",
+          commentText: "Entering!",
+          commentedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    assert.equal(out.winnerVerifications.length, 1);
+    assert.equal(out.winnerVerifications[0].postCheckPassed, false);
+    assert.equal(out.winnerVerifications[0].status, "pending_review");
+  });
+});

@@ -92,6 +92,11 @@ const NAV_GROUPS: NavGroup[] = [
         icon: <Sparkles className="h-4 w-4" />,
       },
       {
+        href: "/giveaways/campaigns",
+        label: "Verified Campaigns",
+        icon: <ShieldCheck className="h-4 w-4" />,
+      },
+      {
         href: "/giveaways/history",
         label: "Winner History",
         icon: <History className="h-4 w-4" />,
@@ -196,6 +201,11 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/admin",
         label: "Admin & Assets Panel",
         icon: <ShieldCheck className="h-4 w-4" />,
+      },
+      {
+        href: "/admin/fraud",
+        label: "Anti-Fraud Dashboard",
+        icon: <Shield className="h-4 w-4" />,
       },
       {
         href: "/profile",

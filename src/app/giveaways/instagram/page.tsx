@@ -23,6 +23,7 @@ import {
   ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
+import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { useToast } from "@/components/ui/toast";
 import { extractInstagramShortcode } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -393,6 +394,12 @@ export default function InstagramGiveawayPage() {
       title="Instagram Comment Picker"
       subtitle="Pick an unbiased winner from any Instagram post or reel link"
     >
+      <GiveawayLaunchProfileBar
+        giveawayKey="gw-ig-live"
+        giveawayTitle={giveawayTitle}
+        prizeTitle={prizeTitle}
+        platform="instagram"
+      />
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: Post Link & Details */}
         <Card className="p-6 lg:col-span-2">

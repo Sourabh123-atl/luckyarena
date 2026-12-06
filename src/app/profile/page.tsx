@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -6,10 +6,14 @@ import {
   LogOut,
   Save,
   Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
   Trophy,
   User,
 } from "lucide-react";
 import { InstagramIcon, YoutubeIcon } from "@/components/ui/brand-icons";
+import { GiveawayProfileModal } from "@/components/giveaways/GiveawayProfileModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/components/auth/auth-context";
 import {
@@ -35,6 +39,26 @@ export default function ProfileSettingsPage() {
   const [accounts, setAccounts] = React.useState<ConnectedAccount[]>([]);
   const [ytHandle, setYtHandle] = React.useState("");
   const [cocTag, setCocTag] = React.useState("");
+  const [sessions, setSessions] = React.useState<
+    Array<{
+      id: string;
+      userAgentFamily: string;
+      switchedAccountsCount: number;
+      isRevoked: boolean;
+      lastActiveAt: string;
+      isCurrent: boolean;
+    }>
+  >([]);
+  const [verifyModalOpen, setVerifyModalOpen] = React.useState(false);
+
+  const loadSecurityData = React.useCallback(() => {
+    fetch("/api/security/sessions", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.sessions) setSessions(d.sessions);
+      })
+      .catch(() => {});
+  }, []);
 
   React.useEffect(() => {
     Promise.all([
@@ -46,7 +70,8 @@ export default function ProfileSettingsPage() {
       setTournaments(t.tournaments || []);
       setAccounts(p.connectedAccounts || []);
     });
-  }, []);
+    loadSecurityData();
+  }, [loadSecurityData]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +104,24 @@ export default function ProfileSettingsPage() {
     handle: string
   ) => {
     if (!handle.trim()) return;
+    if (connectPlatform === "youtube") {
+      const res = await fetch("/api/security/social-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: "youtube", handle }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAccounts(data.accounts || []);
+        setYtHandle("");
+        toast({
+          title: data.duplicateDetected ? "Security flag raised" : "Channel linked",
+          description: data.message,
+          type: data.duplicateDetected ? "info" : "success",
+        });
+        return;
+      }
+    }
     const res = await fetch("/api/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -98,6 +141,20 @@ export default function ProfileSettingsPage() {
         description: `Saved ${handle} to your profile.`,
         type: "success",
       });
+    }
+  };
+
+  const handleRevokeSession = async (sessionId?: string) => {
+    const res = await fetch("/api/security/sessions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        sessionId ? { sessionId } : { revokeOtherSessions: true }
+      ),
+    });
+    if (res.ok) {
+      toast({ title: "Session revoked", type: "success" });
+      loadSecurityData();
     }
   };
 
@@ -242,6 +299,78 @@ export default function ProfileSettingsPage() {
         </Card>
       </div>
 
+      {/* Verification & Active Security Sessions */}
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#F5F5FF]">
+              <ShieldCheck className="h-4.5 w-4.5 text-[#A78BFA]" />
+              Account Verification &amp; Active Sessions
+            </h2>
+            <p className="mt-1 text-xs text-[#A5A4C4]">
+              Review active browser sessions, revoke unrecognized access, or upgrade your verification level for High-Security giveaways.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setVerifyModalOpen(true)}
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Verify Email / CAPTCHA / OTP
+            </Button>
+            {sessions.length > 1 && (
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => handleRevokeSession()}
+              >
+                Revoke Other Sessions
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+          {sessions.length === 0 ? (
+            <p className="text-xs text-[#A5A4C4]">
+              Sign in with your account to view and manage active security sessions.
+            </p>
+          ) : (
+            sessions.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-[#302D55] bg-[#100F26] px-3.5 py-2.5 text-xs"
+              >
+                <div>
+                  <p className="font-medium text-[#F5F5FF]">
+                    {s.userAgentFamily}{" "}
+                    {s.isCurrent ? (
+                      <span className="text-[#A78BFA]">(Current)</span>
+                    ) : null}
+                  </p>
+                  <p className="text-[11px] text-[#A5A4C4]">
+                    {s.isRevoked ? "Revoked" : "Active"} · Shared switches:{" "}
+                    {s.switchedAccountsCount}
+                  </p>
+                </div>
+                {!s.isRevoked && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleRevokeSession(s.id)}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Revoke
+                  </Button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
+
       {/* History */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
@@ -293,6 +422,12 @@ export default function ProfileSettingsPage() {
           </div>
         </Card>
       </div>
+      <GiveawayProfileModal
+        open={verifyModalOpen}
+        onClose={() => setVerifyModalOpen(false)}
+        giveawayTitle="Account Security Verification"
+        prizeTitle="Participant Trust Profile"
+      />
     </AppShell>
   );
 }

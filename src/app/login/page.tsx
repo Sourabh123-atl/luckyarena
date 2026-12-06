@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -22,42 +22,43 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const supabase = getSupabaseBrowserClient();
-      if (supabase) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) {
-          toast({ title: "Sign in failed", description: error.message, type: "error" });
-          return;
-        }
-        await refreshUser();
-        toast({ title: "Welcome back to LuckyArena", type: "success" });
-        router.push("/dashboard");
-        return;
-      }
-
+      // First attempt server-side session login (tracks device session & rate limits)
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (res.ok && data?.user) {
+        setUserState(data.user);
         toast({
-          title: "Sign in failed",
-          description: data.error || "Invalid credentials.",
-          type: "error",
+          title: `Signed in as ${data.user.displayName}`,
+          description: data.sharedSessionNotice,
+          type: "success",
         });
+        router.push("/dashboard");
         return;
       }
-      setUserState(data.user);
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!error) {
+          await refreshUser();
+          toast({ title: "Welcome back to LuckyArena", type: "success" });
+          router.push("/dashboard");
+          return;
+        }
+      }
+
       toast({
-        title: `Signed in as ${data.user.displayName}`,
-        type: "success",
+        title: "Sign in failed",
+        description: data?.error || "Invalid credentials.",
+        type: "error",
       });
-      router.push("/dashboard");
     } finally {
       setLoading(false);
     }

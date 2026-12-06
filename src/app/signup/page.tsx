@@ -1,9 +1,9 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, UserPlus } from "lucide-react";
+import { Loader2, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { useAuth } from "@/components/auth/auth-context";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -18,38 +18,46 @@ export default function SignUpPage() {
   const [displayName, setDisplayName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [captchaPrompt, setCaptchaPrompt] = React.useState("");
+  const [captchaToken, setCaptchaToken] = React.useState("");
+  const [captchaAnswer, setCaptchaAnswer] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+
+  const loadCaptcha = React.useCallback(async () => {
+    const res = await fetch("/api/security/captcha", { cache: "no-store" });
+    const d = await res.json();
+    if (d?.challenge) {
+      setCaptchaPrompt(d.challenge.prompt);
+      setCaptchaToken(d.challenge.challengeToken);
+      setCaptchaAnswer("");
+    }
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadCaptcha();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadCaptcha]);
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const supabase = getSupabaseBrowserClient();
-      if (supabase) {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { username, full_name: displayName || username, role: "user" },
-            emailRedirectTo: `${window.location.origin}/dashboard`,
-          },
-        });
-        if (error) {
-          toast({ title: "Sign up error", description: error.message, type: "error" });
-          return;
-        }
-        toast({
-          title: "Verification email sent",
-          description: "Check your inbox to confirm your LuckyArena account.",
-          type: "success",
-        });
-        return;
-      }
-
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, displayName, email, password }),
+        body: JSON.stringify({
+          username,
+          displayName,
+          email,
+          password,
+          captchaToken,
+          captchaAnswer,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -58,15 +66,30 @@ export default function SignUpPage() {
           description: data.error || "Unable to create account.",
           type: "error",
         });
+        await loadCaptcha();
         return;
       }
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { username, full_name: displayName || username, role: "user" },
+            emailRedirectTo: `${window.location.origin}/dashboard`,
+          },
+        });
+      }
+
       setUserState(data.user);
       toast({
         title: "Account created",
-        description: `Welcome to LuckyArena, @${data.user.username}.`,
+        description:
+          "Email verification required before joining verified giveaways.",
         type: "success",
       });
-      router.push("/dashboard");
+      router.push("/giveaways/campaigns");
     } finally {
       setLoading(false);
     }
@@ -137,7 +160,29 @@ export default function SignUpPage() {
               required
             />
           </div>
-          <Button type="submit" disabled={loading} className="w-full">
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label htmlFor="su-captcha" className="flex items-center gap-1.5 text-xs text-[#A5A4C4]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#A78BFA]" />
+                {captchaPrompt || "Anti-Bot Security Challenge"}
+              </label>
+              <button
+                type="button"
+                onClick={loadCaptcha}
+                className="inline-flex items-center gap-1 text-[11px] text-[#A78BFA] hover:underline"
+              >
+                <RefreshCw className="h-3 w-3" /> Refresh
+              </button>
+            </div>
+            <Input
+              id="su-captcha"
+              value={captchaAnswer}
+              onChange={(e) => setCaptchaAnswer(e.target.value)}
+              placeholder="Enter numeric answer"
+              required
+            />
+          </div>
+          <Button type="submit" disabled={loading || !captchaAnswer.trim()} className="w-full">
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (

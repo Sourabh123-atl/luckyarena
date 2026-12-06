@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
-import { executeSecureDraw } from "@/lib/rng";
-import { appendAuditLog, readStore, writeStore } from "@/lib/store";
+import { getSessionFromCookies } from "@/lib/auth";
+import { runProtectedDraw } from "@/lib/security/winner-protection";
+import { readStore, writeStore } from "@/lib/store";
 import type { GiveawayComment, GiveawayPlatform } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -18,87 +18,53 @@ export async function POST(request: Request) {
       );
     }
 
-    const giveawayTitle = String(
-      body?.giveawayTitle || "LuckyArena Verified Giveaway"
-    ).trim();
-    const prizeTitle = String(body?.prizeTitle || "Creator Prize Drop").trim();
-    const platform = (body?.platform || "youtube") as GiveawayPlatform;
-    const winnerCount = Math.min(Math.max(1, Number(body?.winnerCount || 1)), 50);
-    const deduplicateUsers = body?.deduplicateUsers !== false;
-    const requiredKeyword = String(body?.requiredKeyword || "").trim();
-    const excludePreviousWinners = Boolean(body?.excludePreviousWinners);
-    const requireSubscriberOnly = Boolean(body?.requireSubscriberOnly);
-    const hostUsername = String(body?.hostUsername || "@AureliusGaming").trim();
-    const dataSource = (body?.dataSource || "manual_entry") as
-      | "official_api"
-      | "csv_import"
-      | "manual_entry"
-      | "sample_dataset";
-
+    const session = await getSessionFromCookies();
     const store = await readStore();
-    const previousWinnerNames = excludePreviousWinners
-      ? store.giveawayDraws.flatMap((d) => d.winners.map((w) => w.username))
-      : [];
+    const hostUser = session?.userId
+      ? store.users.find((u) => u.id === session.userId)
+      : undefined;
 
-    const result = executeSecureDraw({
-      participants,
-      winnerCount,
-      deduplicateUsers,
-      requiredKeyword,
-      excludeUsernames: previousWinnerNames,
-      requireSubscriberOnly,
-    });
-
-    if (result.eligibleParticipants.length === 0 || result.winners.length === 0) {
-      return NextResponse.json(
-        {
-          error:
-            "No eligible participants matched your current filters. Adjust keyword or exclusion filters and try again.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const drawId = `draw-${randomUUID().slice(0, 10)}`;
-    const drawRecord = {
-      id: drawId,
-      giveawayId: `gw-${randomUUID().slice(0, 8)}`,
-      giveawayTitle,
-      platform,
+    const output = await runProtectedDraw(store, {
+      giveawayId: body?.giveawayId ? String(body.giveawayId) : undefined,
+      giveawayTitle: String(
+        body?.giveawayTitle || "LuckyArena Verified Giveaway"
+      ).trim(),
+      prizeTitle: String(body?.prizeTitle || "Creator Prize Drop").trim(),
+      platform: (body?.platform || "youtube") as GiveawayPlatform,
       sourceUrl: body?.sourceUrl ? String(body.sourceUrl) : undefined,
-      prizeTitle,
-      hostUsername,
-      totalImported: result.totalImported,
-      eligibleCount: result.eligibleParticipants.length,
-      duplicatesRemoved: result.duplicatesRemoved,
-      keywordFilter: requiredKeyword || undefined,
-      excludedPreviousWinners: excludePreviousWinners,
-      snapshotSha256: result.snapshotSha256,
-      rngAlgorithm: result.rngAlgorithm,
-      winners: result.winners,
-      drawnAt: result.drawnAt,
-      dataSource,
-    };
-
-    store.giveawayDraws.unshift(drawRecord);
-    await appendAuditLog(store, {
-      actor: hostUsername,
-      action: "GIVEAWAY_DRAW_EXECUTED",
-      entityType: "giveaway",
-      entityId: drawId,
-      summary: `Selected ${result.winners.length} winner(s) from ${result.eligibleParticipants.length} eligible participants (${platform}).`,
+      hostUsername: String(
+        body?.hostUsername ||
+          (hostUser ? `@${hostUser.username}` : "@AureliusGaming")
+      ).trim(),
+      participants,
+      winnerCount: Math.min(Math.max(1, Number(body?.winnerCount || 1)), 50),
+      deduplicateUsers: body?.deduplicateUsers !== false,
+      requiredKeyword: String(body?.requiredKeyword || "").trim(),
+      excludePreviousWinners: Boolean(body?.excludePreviousWinners),
+      requireSubscriberOnly: Boolean(body?.requireSubscriberOnly),
+      dataSource: (body?.dataSource || "manual_entry") as
+        | "official_api"
+        | "csv_import"
+        | "manual_entry"
+        | "sample_dataset",
+      rules: body?.rules,
     });
+
     await writeStore(store);
 
     return NextResponse.json({
-      draw: drawRecord,
-      eligibleCount: result.eligibleParticipants.length,
-      duplicatesRemoved: result.duplicatesRemoved,
+      draw: output.draw,
+      eligibleCount: output.draw.eligibleCount,
+      duplicatesRemoved: output.draw.duplicatesRemoved,
+      heldSkippedCount: output.heldSkippedCount,
+      duplicateSocialBlocked: output.duplicateSocialBlocked,
+      snapshotId: output.snapshot.id,
+      winnerVerifications: output.winnerVerifications,
     });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to execute random draw." },
-      { status: 500 }
-    );
+    const message =
+      err instanceof Error ? err.message : "Failed to execute random draw.";
+    const status = message.includes("No eligible participants") ? 400 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   Gamepad2,
@@ -183,6 +184,19 @@ export default function AdminDashboardPage() {
       title="Admin & Assets Console"
       subtitle="Manage Hero & Game Artwork, add custom games, approve Clash of Clans rosters, and adjudicate disputes"
     >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#6366F1]/40 bg-[#1D1B3B] px-4 py-3">
+        <div className="text-xs text-[#A5A4C4]">
+          <strong className="text-[#F5F5FF]">Anti-Fake &amp; Giveaway Security Center:</strong>{" "}
+          Inspect multi-account social clusters, bot holds, participant appeals, and winner verification logs.
+        </div>
+        <Link
+          href="/admin/fraud"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#6366F1] px-3 text-xs font-semibold text-[#F5F5FF] hover:bg-[#5558E6]"
+        >
+          <ShieldCheck className="h-3.5 w-3.5" />
+          Open Anti-Fraud Dashboard
+        </Link>
+      </div>
       <ConfigNoticeBanner
         tone="compliance"
         title="Audit Trail Active"

@@ -62,7 +62,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: data.user.created_at,
       });
     } else {
-      setUser(null);
+      try {
+        const res = await fetch("/api/auth/me");
+        const me = await res.json();
+        setUser(me?.user || null);
+      } catch {
+        setUser(null);
+      }
     }
     setLoading(false);
   }, [supabase]);
@@ -82,9 +88,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     if (supabase) {
       await supabase.auth.signOut();
-    } else {
-      await fetch("/api/auth/logout", { method: "POST" });
     }
+    await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
   };
 
