@@ -32,6 +32,9 @@ export async function POST(request: Request) {
       prizeTitle: String(body?.prizeTitle || "Creator Prize Drop").trim(),
       platform: (body?.platform || "youtube") as GiveawayPlatform,
       sourceUrl: body?.sourceUrl ? String(body.sourceUrl) : undefined,
+      hostChannelId: body?.hostChannelId
+        ? String(body.hostChannelId)
+        : undefined,
       thumbnailUrl: body?.thumbnailUrl ? String(body.thumbnailUrl) : undefined,
       hostAvatarUrl: body?.hostAvatarUrl ? String(body.hostAvatarUrl) : undefined,
       hostUsername: String(

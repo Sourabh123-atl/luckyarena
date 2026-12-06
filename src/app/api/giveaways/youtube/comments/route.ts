@@ -102,11 +102,20 @@ export async function POST(request: Request) {
                 const top = item.snippet?.topLevelComment;
                 const s = top?.snippet;
                 if (!s) continue;
+                const authorChId = s.authorChannelId?.value || undefined;
                 comments.push({
                   id: top.id,
                   externalCommentId: top.id,
-                  authorChannelId: s.authorChannelId?.value || undefined,
-                  platformAccountId: s.authorChannelId?.value || undefined,
+                  authorChannelId: authorChId,
+                  platformAccountId: authorChId,
+                  directCommentUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(
+                    videoId
+                  )}&lc=${encodeURIComponent(top.id)}`,
+                  profileUrl: authorChId
+                    ? `https://www.youtube.com/channel/${encodeURIComponent(
+                      authorChId
+                    )}`
+                    : undefined,
                   username: s.authorDisplayName || "YouTube User",
                   displayName: s.authorDisplayName || "YouTube User",
                   avatarUrl: s.authorProfileImageUrl,
@@ -119,6 +128,7 @@ export async function POST(request: Request) {
                 configured: true,
                 videoId,
                 videoTitle: videoItem.snippet?.title,
+                channelId: videoItem.snippet?.channelId,
                 channelTitle: videoItem.snippet?.channelTitle,
                 totalCommentCountStat: comments.length,
                 comments,
@@ -134,10 +144,10 @@ export async function POST(request: Request) {
           reason === "commentsDisabled"
             ? `Comments are disabled on "${videoItem.snippet?.title || videoId}".`
             : res.status === 403 && videoItem.liveStreamingDetails
-            ? `YouTube restricts Data API v3 comment retrieval (403 forbidden) on this finished livestream ("${videoItem.snippet?.title}"). Standard videos/Shorts on this channel work directly, or you can paste/import entries via CSV below.`
-            : res.status === 403
-            ? `YouTube restricted API comment access (403 ${reason || "forbidden"}) for "${videoItem.snippet?.title || videoId}". Try another video on the channel or use CSV Import below.`
-            : `YouTube commentThreads.list error (${res.status}): ${apiMessage}`;
+              ? `YouTube restricts Data API v3 comment retrieval (403 forbidden) on this finished livestream ("${videoItem.snippet?.title}"). Standard videos/Shorts on this channel work directly, or you can paste/import entries via CSV below.`
+              : res.status === 403
+                ? `YouTube restricted API comment access (403 ${reason || "forbidden"}) for "${videoItem.snippet?.title || videoId}". Try another video on the channel or use CSV Import below.`
+                : `YouTube commentThreads.list error (${res.status}): ${apiMessage}`;
 
         return NextResponse.json(
           {
@@ -155,11 +165,18 @@ export async function POST(request: Request) {
         const top = item.snippet?.topLevelComment;
         const s = top?.snippet;
         if (!s) continue;
+        const authorChId = s.authorChannelId?.value || undefined;
         comments.push({
           id: top.id,
           externalCommentId: top.id,
-          authorChannelId: s.authorChannelId?.value || undefined,
-          platformAccountId: s.authorChannelId?.value || undefined,
+          authorChannelId: authorChId,
+          platformAccountId: authorChId,
+          directCommentUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(
+            videoId
+          )}&lc=${encodeURIComponent(top.id)}`,
+          profileUrl: authorChId
+            ? `https://www.youtube.com/channel/${encodeURIComponent(authorChId)}`
+            : undefined,
           username: s.authorDisplayName || "YouTube User",
           displayName: s.authorDisplayName || "YouTube User",
           avatarUrl: s.authorProfileImageUrl,
@@ -205,6 +222,7 @@ export async function POST(request: Request) {
       videoId,
       videoTitle: videoItem.snippet?.title,
       videoThumbnail,
+      channelId: videoItem.snippet?.channelId,
       channelTitle: videoItem.snippet?.channelTitle,
       channelAvatarUrl,
       totalCommentCountStat: Number(videoItem.statistics?.commentCount || comments.length),

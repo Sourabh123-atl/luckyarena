@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/brand-icons";
 import { Badge, Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
+import { WinnerCheckActions } from "./WinnerCheckActions";
 import { formatShortDate } from "@/lib/utils";
 import type { GiveawayDrawLog } from "@/lib/types";
 
@@ -428,6 +429,12 @@ export function WinnerCertificateCard({
               <blockquote className="mt-4 rounded-xl border border-[#302D55] bg-[#100F26] px-4 py-3 text-sm italic leading-relaxed text-[#F5F5FF]/90">
                 &ldquo;{winner.winningComment}&rdquo;
               </blockquote>
+              <WinnerCheckActions
+                winner={winner}
+                platform={draw.platform}
+                sourceUrl={draw.sourceUrl}
+                hostChannelId={draw.hostChannelId}
+              />
             </div>
           ))}
         </div>

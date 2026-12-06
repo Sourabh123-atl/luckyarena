@@ -19,6 +19,7 @@ export interface ProtectedDrawParams {
   prizeTitle: string;
   platform: GiveawayPlatform;
   sourceUrl?: string;
+  hostChannelId?: string;
   thumbnailUrl?: string;
   hostAvatarUrl?: string;
   hostUsername: string;
@@ -307,6 +308,7 @@ export async function runProtectedDraw(
     giveawayTitle: params.giveawayTitle,
     platform: params.platform,
     sourceUrl: params.sourceUrl,
+    hostChannelId: params.hostChannelId,
     thumbnailUrl: params.thumbnailUrl,
     hostAvatarUrl: params.hostAvatarUrl,
     prizeTitle: params.prizeTitle,

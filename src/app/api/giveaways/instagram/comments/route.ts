@@ -284,6 +284,8 @@ export async function POST(request: Request) {
     const comments: Array<{
       id: string;
       externalCommentId: string;
+      directCommentUrl?: string;
+      profileUrl?: string;
       username: string;
       commentText: string;
       commentedAt: string;
@@ -319,10 +321,18 @@ export async function POST(request: Request) {
 
       const data = await res.json();
       for (const c of data.data || []) {
+        const cleanUser = c.username ? String(c.username).replace(/^@/, "") : "";
         comments.push({
           id: c.id,
           externalCommentId: c.id,
-          username: c.username ? `@${c.username}` : "@instagram_user",
+          directCommentUrl:
+            postPermalink ||
+            (rawUrl ? rawUrl : undefined) ||
+            (shortcode ? `https://www.instagram.com/p/${shortcode}/` : undefined),
+          profileUrl: cleanUser
+            ? `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`
+            : undefined,
+          username: cleanUser ? `@${cleanUser}` : "@instagram_user",
           commentText: c.text || "",
           commentedAt: c.timestamp || new Date().toISOString(),
         });

@@ -572,4 +572,46 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
       "1234567890"
     );
   });
+
+  it("16. Preserves directCommentUrl, profileUrl, and hostChannelId for 1-click winner verification", async () => {
+    const store = createInitialStore();
+    const out = await runProtectedDraw(store, {
+      giveawayId: "gw-direct-jump",
+      giveawayTitle: "Direct Jump Test",
+      prizeTitle: "Gold Pass",
+      platform: "youtube",
+      sourceUrl: "https://www.youtube.com/watch?v=AhpptI7pTXQ",
+      hostChannelId: "UC_HOST_CHANNEL_123",
+      hostUsername: "@AureliusGaming",
+      winnerCount: 1,
+      deduplicateUsers: true,
+      excludePreviousWinners: false,
+      requireSubscriberOnly: false,
+      dataSource: "official_api",
+      participants: [
+        {
+          id: "UgwDirect123",
+          externalCommentId: "UgwDirect123",
+          authorChannelId: "UC_WINNER_789",
+          directCommentUrl:
+            "https://www.youtube.com/watch?v=AhpptI7pTXQ&lc=UgwDirect123",
+          profileUrl: "https://www.youtube.com/channel/UC_WINNER_789",
+          username: "@LuckyWinner",
+          commentText: "Count me in!",
+          commentedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    assert.equal(out.draw.hostChannelId, "UC_HOST_CHANNEL_123");
+    assert.equal(
+      out.draw.winners[0].directCommentUrl,
+      "https://www.youtube.com/watch?v=AhpptI7pTXQ&lc=UgwDirect123"
+    );
+    assert.equal(
+      out.draw.winners[0].profileUrl,
+      "https://www.youtube.com/channel/UC_WINNER_789"
+    );
+    assert.equal(out.draw.winners[0].platformAccountId, "UC_WINNER_789");
+  });
 });

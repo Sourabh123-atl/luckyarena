@@ -93,6 +93,7 @@ export default function YouTubeGiveawayPage() {
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [nextPageToken, setNextPageToken] = React.useState<string | null>(null);
   const [videoChannel, setVideoChannel] = React.useState<string | null>(null);
+  const [hostChannelId, setHostChannelId] = React.useState<string | undefined>(undefined);
   const [videoThumbnail, setVideoThumbnail] = React.useState<string | undefined>(undefined);
   const [channelAvatarUrl, setChannelAvatarUrl] = React.useState<string | undefined>(undefined);
   const [flowOpen, setFlowOpen] = React.useState(false);
@@ -192,6 +193,7 @@ export default function YouTubeGiveawayPage() {
       setDataSource("official_api");
       if (data.videoTitle && !isLoadMore) setGiveawayTitle(data.videoTitle);
       if (data.channelTitle) setVideoChannel(data.channelTitle);
+      if (data.channelId) setHostChannelId(data.channelId);
       if (data.videoThumbnail) setVideoThumbnail(data.videoThumbnail);
       if (data.channelAvatarUrl) setChannelAvatarUrl(data.channelAvatarUrl);
       if (!isLoadMore && incoming.length > 0) setFlowOpen(true);
@@ -282,6 +284,7 @@ export default function YouTubeGiveawayPage() {
             prizeTitle,
             platform: "youtube",
             sourceUrl: videoUrl,
+            hostChannelId,
             participants: comments,
             winnerCount,
             deduplicateUsers,
@@ -685,6 +688,7 @@ export default function YouTubeGiveawayPage() {
         prizeTitle={prizeTitle}
         sourceUrl={videoUrl}
         hostUsername={videoChannel || "@YouTubeCreator"}
+        hostChannelId={hostChannelId}
         hostAvatarUrl={channelAvatarUrl}
         thumbnailUrl={videoThumbnail}
         comments={comments}

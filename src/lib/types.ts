@@ -293,6 +293,8 @@ export interface GiveawayComment {
   externalCommentId?: string;
   authorChannelId?: string;
   platformAccountId?: string;
+  directCommentUrl?: string;
+  profileUrl?: string;
   userId?: string;
   username: string;
   displayName?: string;
@@ -309,6 +311,9 @@ export interface GiveawayWinnerRecord {
   rank: number;
   username: string;
   platformAccountId?: string;
+  externalCommentId?: string;
+  directCommentUrl?: string;
+  profileUrl?: string;
   avatarUrl?: string;
   winningComment: string;
   prizeTitle?: string;
@@ -323,6 +328,7 @@ export interface GiveawayDrawLog {
   giveawayTitle: string;
   platform: GiveawayPlatform;
   sourceUrl?: string;
+  hostChannelId?: string;
   thumbnailUrl?: string;
   hostAvatarUrl?: string;
   prizeTitle: string;

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge, Button, Input, Select, Textarea, ToggleSwitch } from "@/components/ui/primitives";
+import { WinnerCheckActions } from "./WinnerCheckActions";
 import { useToast } from "@/components/ui/toast";
 import type {
   GiveawayComment,
@@ -60,6 +61,7 @@ export interface GiveawayFlowModalProps {
   prizeTitle: string;
   sourceUrl?: string;
   hostUsername?: string;
+  hostChannelId?: string;
   hostAvatarUrl?: string;
   thumbnailUrl?: string;
   comments: GiveawayComment[];
@@ -79,6 +81,7 @@ export function GiveawayFlowModal({
   prizeTitle,
   sourceUrl,
   hostUsername = "@LuckyArena",
+  hostChannelId,
   hostAvatarUrl,
   thumbnailUrl,
   comments,
@@ -277,6 +280,7 @@ export function GiveawayFlowModal({
           prizeTitle,
           platform,
           sourceUrl,
+          hostChannelId,
           thumbnailUrl,
           hostAvatarUrl,
           hostUsername,
@@ -1109,6 +1113,48 @@ export function GiveawayFlowModal({
                           <p className="mt-2 rounded-lg border border-[#302D55] bg-[#171632] px-3 py-2 text-xs text-[#A5A4C4]">
                             &ldquo;{w.winningComment}&rdquo;
                           </p>
+                          <WinnerCheckActions
+                            winner={w}
+                            platform={platform}
+                            sourceUrl={sourceUrl}
+                            hostChannelId={hostChannelId}
+                            autoCheck
+                            canPromoteSubstitute={Boolean(
+                              drawResult.substitutes &&
+                                drawResult.substitutes.length > 0
+                            )}
+                            onPromoteSubstitute={(winnerId) => {
+                              if (
+                                !drawResult.substitutes ||
+                                drawResult.substitutes.length === 0
+                              ) {
+                                return;
+                              }
+                              const [nextSub, ...restSubs] =
+                                drawResult.substitutes;
+                              const updated: GiveawayDrawLog = {
+                                ...drawResult,
+                                winners: drawResult.winners.map((item) =>
+                                  item.id === winnerId
+                                    ? {
+                                        ...nextSub,
+                                        rank: item.rank,
+                                        prizeTitle: item.prizeTitle,
+                                        isSubstitute: false,
+                                      }
+                                    : item
+                                ),
+                                substitutes: restSubs,
+                              };
+                              setDrawResult(updated);
+                              onDrawCompleted?.(updated);
+                              toast({
+                                title: "Substitute promoted",
+                                description: `${nextSub.username} promoted to Winner #${w.rank}.`,
+                                type: "success",
+                              });
+                            }}
+                          />
                         </motion.div>
                       ))}
                   </div>

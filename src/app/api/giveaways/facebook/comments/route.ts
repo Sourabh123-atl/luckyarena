@@ -78,6 +78,12 @@ export async function POST(request: Request) {
           id: c.id,
           externalCommentId: c.id,
           platformAccountId: c.from?.id ? String(c.from.id) : undefined,
+          directCommentUrl: `https://www.facebook.com/${encodeURIComponent(
+            postId
+          )}?comment_id=${encodeURIComponent(c.id)}`,
+          profileUrl: c.from?.id
+            ? `https://www.facebook.com/${encodeURIComponent(c.from.id)}`
+            : undefined,
           username: name,
           displayName: name,
           commentText: c.message || "",
