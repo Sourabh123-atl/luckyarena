@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { getSessionFromCookies } from "@/lib/auth";
+import { resolveAuthenticatedUser } from "@/lib/supabase/sync-user";
 import {
   IG_HOST_COOKIE,
   IG_TOKEN_COOKIE,
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     const store = await readStore();
-    const user = store.users.find((u) => u.id === session.userId);
+    const user = await resolveAuthenticatedUser(store, session.userId);
     if (!user) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }

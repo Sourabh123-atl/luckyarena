@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/toast";
 export default function SignUpPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { setUserState } = useAuth();
+  const { supabaseConfigured, setUserState } = useAuth();
   const [username, setUsername] = React.useState("");
   const [displayName, setDisplayName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -77,7 +77,7 @@ export default function SignUpPage() {
           password,
           options: {
             data: { username, full_name: displayName || username, role: "user" },
-            emailRedirectTo: `${window.location.origin}/dashboard`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
           },
         });
       }
@@ -93,6 +93,15 @@ export default function SignUpPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleSignUp = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+    });
   };
 
   return (
@@ -191,6 +200,17 @@ export default function SignUpPage() {
             Create Account
           </Button>
         </form>
+
+        {supabaseConfigured && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleGoogleSignUp}
+            className="mt-3 w-full"
+          >
+            Continue with Google
+          </Button>
+        )}
 
         <p className="mt-6 text-center text-xs text-[#A5A4C4]">
           Already have an account?{" "}

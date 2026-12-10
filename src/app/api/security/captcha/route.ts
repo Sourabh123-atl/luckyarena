@@ -6,6 +6,7 @@ import {
 } from "@/lib/security/captcha-and-ratelimit";
 import { extractRequestNetworkContext } from "@/lib/security/network-risk";
 import { getOrCreateVerification } from "@/lib/security/risk-engine";
+import { resolveAuthenticatedUser } from "@/lib/supabase/sync-user";
 import { appendSecurityAuditLog, readStore, writeStore } from "@/lib/store";
 
 export async function GET() {
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
 
     if (session?.userId) {
       const store = await readStore();
+      const user = await resolveAuthenticatedUser(store, session.userId);
       const v = getOrCreateVerification(store, session.userId);
       const nowIso = new Date().toISOString();
       v.captchaVerifiedAt = nowIso;
@@ -51,7 +53,6 @@ export async function POST(request: Request) {
       }
       v.updatedAt = nowIso;
 
-      const user = store.users.find((u) => u.id === session.userId);
       appendSecurityAuditLog(store, {
         actorUserId: session.userId,
         actorUsername: user?.username || session.userId,

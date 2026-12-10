@@ -19,6 +19,7 @@ import {
   getOrCreateVerification,
 } from "../src/lib/security/risk-engine";
 import { runProtectedDraw } from "../src/lib/security/winner-protection";
+import { syncSupabaseUserToStore } from "../src/lib/supabase/sync-user";
 import { executeSecureDraw } from "../src/lib/rng";
 import {
   extractFacebookPostId,
@@ -613,5 +614,42 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
       "https://www.youtube.com/channel/UC_WINNER_789"
     );
     assert.equal(out.draw.winners[0].platformAccountId, "UC_WINNER_789");
+  });
+
+  it("17. Syncs Supabase / Google OAuth users into LuckyArena store with honest email verification status", () => {
+    const store = createInitialStore();
+    const confirmedRes = syncSupabaseUserToStore(store, {
+      id: "sb-uuid-1001",
+      email: "GamerPro@gmail.com",
+      email_confirmed_at: "2026-12-10T10:00:00.000Z",
+      created_at: "2026-12-10T10:00:00.000Z",
+      app_metadata: { provider: "google" },
+      user_metadata: { full_name: "Gamer Pro" },
+      aud: "authenticated",
+    });
+
+    assert.equal(confirmedRes.changed, true);
+    assert.equal(confirmedRes.user.email, "gamerpro@gmail.com");
+    assert.equal(confirmedRes.user.isVerified, true);
+    const ver = store.participantVerifications?.find(
+      (v) => v.userId === "sb-uuid-1001"
+    );
+    assert.equal(ver?.emailVerified, true);
+    assert.equal(ver?.level, "basic");
+
+    const unconfirmedRes = syncSupabaseUserToStore(store, {
+      id: "sb-uuid-1002",
+      email: "UnverifiedUser@example.com",
+      created_at: "2026-12-10T10:05:00.000Z",
+      app_metadata: { provider: "email" },
+      user_metadata: {},
+      aud: "authenticated",
+    });
+    assert.equal(unconfirmedRes.user.isVerified, false);
+    const unVer = store.participantVerifications?.find(
+      (v) => v.userId === "sb-uuid-1002"
+    );
+    assert.equal(unVer?.emailVerified, false);
+    assert.equal(unVer?.level, "none");
   });
 });

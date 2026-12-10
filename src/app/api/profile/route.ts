@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getSessionFromCookies } from "@/lib/auth";
+import { resolveAuthenticatedUser } from "@/lib/supabase/sync-user";
 import { readStore, writeStore } from "@/lib/store";
 
 export async function GET() {
   const session = await getSessionFromCookies();
   const store = await readStore();
-  const userId = session?.userId || store.users[0]?.id;
-  const user = store.users.find((u) => u.id === userId) || null;
-  const accounts = store.connectedAccounts.filter((a) => a.userId === userId);
+  const user = session?.userId
+    ? await resolveAuthenticatedUser(store, session.userId)
+    : store.users[0] || null;
+  const userId = user?.id;
+  const accounts = userId
+    ? store.connectedAccounts.filter((a) => a.userId === userId)
+    : [];
   return NextResponse.json({
     user: user ? { ...user, passwordHash: undefined } : null,
     connectedAccounts: accounts,
@@ -20,8 +25,9 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const session = await getSessionFromCookies();
     const store = await readStore();
-    const userId = session?.userId || String(body?.userId || store.users[0]?.id);
-    const user = store.users.find((u) => u.id === userId);
+    const user = session?.userId
+      ? await resolveAuthenticatedUser(store, session.userId)
+      : store.users.find((u) => u.id === String(body?.userId || store.users[0]?.id));
 
     if (!user) {
       return NextResponse.json({ error: "User profile not found." }, { status: 404 });

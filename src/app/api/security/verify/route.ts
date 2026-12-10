@@ -7,6 +7,7 @@ import {
   checkEligibilityRequirements,
   getOrCreateVerification,
 } from "@/lib/security/risk-engine";
+import { resolveAuthenticatedUser } from "@/lib/supabase/sync-user";
 import { appendSecurityAuditLog, readStore, writeStore } from "@/lib/store";
 
 function hashOtp(userId: string, code: string): string {
@@ -58,7 +59,7 @@ export async function GET() {
     });
   }
 
-  const user = store.users.find((u) => u.id === session.userId);
+  const user = await resolveAuthenticatedUser(store, session.userId);
   if (!user) {
     return NextResponse.json({ authenticated: false, user: null });
   }
@@ -144,7 +145,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const action = String(body?.action || "");
     const store = await readStore();
-    const user = store.users.find((u) => u.id === session.userId);
+    const user = await resolveAuthenticatedUser(store, session.userId);
     if (!user) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }

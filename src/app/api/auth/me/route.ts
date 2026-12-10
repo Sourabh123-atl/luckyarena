@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionFromCookies } from "@/lib/auth";
+import { resolveAuthenticatedUser } from "@/lib/supabase/sync-user";
 import { readStore } from "@/lib/store";
 
 export async function GET() {
@@ -7,7 +8,7 @@ export async function GET() {
   const store = await readStore();
 
   if (session) {
-    const user = store.users.find((u) => u.id === session.userId);
+    const user = await resolveAuthenticatedUser(store, session.userId);
     if (user && !user.isSuspended) {
       return NextResponse.json({
         user: { ...user, passwordHash: undefined },

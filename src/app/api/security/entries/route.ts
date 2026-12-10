@@ -28,6 +28,7 @@ import {
   readStore,
   writeStore,
 } from "@/lib/store";
+import { resolveAuthenticatedUser } from "@/lib/supabase/sync-user";
 import type {
   GiveawayCampaign,
   GiveawayEntryRecord,
@@ -75,6 +76,9 @@ export async function POST(request: Request) {
     const session = await getSessionFromCookies();
     const netCtx = extractRequestNetworkContext(request);
     const store = await readStore();
+    if (session?.userId) {
+      await resolveAuthenticatedUser(store, session.userId);
+    }
     const nowIso = new Date().toISOString();
 
     if (action === "launch_campaign") {
