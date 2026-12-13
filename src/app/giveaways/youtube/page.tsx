@@ -3,11 +3,16 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
   Loader2,
+  MessageSquare,
   Search,
   Sparkles,
   Upload,
   Users,
+  XCircle,
 } from "lucide-react";
 import { YoutubeIcon } from "@/components/ui/brand-icons";
 import { AppShell } from "@/components/layout/AppShell";
@@ -18,67 +23,17 @@ import {
   ConfigNoticeBanner,
   EmptyState,
   Input,
+  Select,
   Textarea,
   ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
+import { triggerCsvDownload } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
-import { extractYouTubeVideoId } from "@/lib/utils";
+import { extractYouTubeVideoId, formatShortDate } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
-
-const SAMPLE_YT_COMMENTS: GiveawayComment[] = [
-  {
-    id: "yt-s1",
-    username: "@KaelenStriker",
-    commentText: "Root Rider funnel breakdown was top tier! #LUCKYARENA",
-    commentedAt: "2026-11-28T14:12:00.000Z",
-    isSubscriber: true,
-  },
-  {
-    id: "yt-s2",
-    username: "@NovaQueenCoC",
-    commentText: "Entering for the TH17 Gold Pass! #LUCKYARENA",
-    commentedAt: "2026-11-28T14:25:00.000Z",
-    isSubscriber: true,
-  },
-  {
-    id: "yt-s3",
-    username: "@NovaQueenCoC",
-    commentText: "Second comment for algorithm boost #LUCKYARENA",
-    commentedAt: "2026-11-28T14:27:00.000Z",
-    isSubscriber: true,
-  },
-  {
-    id: "yt-s4",
-    username: "@ObsidianWarden",
-    commentText: "Clan Obsidian Crown is ready for 5v5 wars! #LUCKYARENA",
-    commentedAt: "2026-11-28T15:02:00.000Z",
-    isSubscriber: true,
-  },
-  {
-    id: "yt-s5",
-    username: "@ArjunPlaysYT",
-    commentText: "Great video as always brother!",
-    commentedAt: "2026-11-28T15:35:00.000Z",
-    isSubscriber: false,
-  },
-  {
-    id: "yt-s6",
-    username: "@ValorantMonarch",
-    commentText: "Count me in for the giveaway! #LUCKYARENA",
-    commentedAt: "2026-11-28T16:10:00.000Z",
-    isSubscriber: true,
-  },
-  {
-    id: "yt-s7",
-    username: "@PixelForgeMC",
-    commentText: "#LUCKYARENA good luck everyone in the arena!",
-    commentedAt: "2026-11-28T16:40:00.000Z",
-    isSubscriber: true,
-  },
-];
 
 export default function YouTubeGiveawayPage() {
   const { toast } = useToast();
@@ -89,9 +44,14 @@ export default function YouTubeGiveawayPage() {
   const [prizeTitle, setPrizeTitle] = React.useState(
     "Grand Giveaway Prize"
   );
+  const [apiConnected, setApiConnected] = React.useState<boolean | null>(null);
   const [fetching, setFetching] = React.useState(false);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  const [fetchingAll, setFetchingAll] = React.useState(false);
   const [nextPageToken, setNextPageToken] = React.useState<string | null>(null);
+  const [totalStatCount, setTotalStatCount] = React.useState<number | null>(null);
+  const [pagesLoaded, setPagesLoaded] = React.useState(0);
+  const [includeReplies, setIncludeReplies] = React.useState(false);
   const [videoChannel, setVideoChannel] = React.useState<string | null>(null);
   const [hostChannelId, setHostChannelId] = React.useState<string | undefined>(undefined);
   const [videoThumbnail, setVideoThumbnail] = React.useState<string | undefined>(undefined);
@@ -103,12 +63,15 @@ export default function YouTubeGiveawayPage() {
 
   const [comments, setComments] = React.useState<GiveawayComment[]>([]);
   const [dataSource, setDataSource] = React.useState<
-    "official_api" | "csv_import" | "manual_entry" | "sample_dataset"
+    "official_api" | "csv_import"
   >("official_api");
 
-  // Filters (no restrictive default keyword so all fetched comments show immediately)
+  // Filters
   const [deduplicateUsers, setDeduplicateUsers] = React.useState(true);
   const [requiredKeyword, setRequiredKeyword] = React.useState("");
+  const [minMentions, setMinMentions] = React.useState(0);
+  const [minComments, setMinComments] = React.useState(1);
+  const [excludedUsersText, setExcludedUsersText] = React.useState("");
   const [excludePreviousWinners, setExcludePreviousWinners] = React.useState(true);
   const [winnerCount, setWinnerCount] = React.useState(1);
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -116,16 +79,66 @@ export default function YouTubeGiveawayPage() {
   const [showCsvBox, setShowCsvBox] = React.useState(false);
 
   const [drawResult, setDrawResult] = React.useState<GiveawayDrawLog | null>(null);
+  const lastAutoFetchedRef = React.useRef<string>("");
 
   const parsedVideoId = extractYouTubeVideoId(videoUrl);
 
+  React.useEffect(() => {
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => setApiConnected(Boolean(d?.integrations?.youtube)))
+      .catch(() => setApiConnected(null));
+  }, []);
+
+  const excludedUsersList = React.useMemo(
+    () =>
+      excludedUsersText
+        .split(/[\r\n,]+/)
+        .map((v) => v.trim())
+        .filter(Boolean),
+    [excludedUsersText]
+  );
+
   const filteredPreview = React.useMemo(() => {
     const kw = requiredKeyword.trim().toLowerCase();
+    const blocked = new Set(
+      excludedUsersList.map((b) => b.toLowerCase().replace(/^@/, ""))
+    );
+
+    const matched: GiveawayComment[] = [];
+    for (const c of comments) {
+      const key = c.username.trim().toLowerCase().replace(/^@/, "");
+      if (!key || blocked.has(key)) continue;
+      if (kw && !c.commentText.toLowerCase().includes(kw)) continue;
+      if (minMentions > 0) {
+        const mentions = c.commentText.match(/(?:^|\s)@[a-zA-Z0-9._]{2,}/g);
+        if ((mentions ? mentions.length : 0) < minMentions) continue;
+      }
+      matched.push(c);
+    }
+
+    let minCountFiltered = matched;
+    if (minComments > 1) {
+      const counts = new Map<string, number>();
+      for (const c of matched) {
+        const key =
+          c.authorChannelId ||
+          c.platformAccountId ||
+          c.username.trim().toLowerCase().replace(/^@/, "");
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      minCountFiltered = matched.filter((c) => {
+        const key =
+          c.authorChannelId ||
+          c.platformAccountId ||
+          c.username.trim().toLowerCase().replace(/^@/, "");
+        return (counts.get(key) || 0) >= minComments;
+      });
+    }
+
     const seen = new Set<string>();
     const list: GiveawayComment[] = [];
-
-    for (const c of comments) {
-      if (kw && !c.commentText.toLowerCase().includes(kw)) continue;
+    for (const c of minCountFiltered) {
       const key = c.username.trim().toLowerCase().replace(/^@/, "");
       if (deduplicateUsers) {
         if (seen.has(key)) continue;
@@ -141,88 +154,168 @@ export default function YouTubeGiveawayPage() {
       list.push(c);
     }
     return list;
-  }, [comments, requiredKeyword, deduplicateUsers, searchQuery]);
+  }, [
+    comments,
+    requiredKeyword,
+    minMentions,
+    minComments,
+    excludedUsersList,
+    deduplicateUsers,
+    searchQuery,
+  ]);
 
-  const handleFetchComments = async (appendPageToken?: string) => {
-    const isLoadMore = Boolean(appendPageToken);
-    if (isLoadMore) setLoadingMore(true);
-    else {
-      setFetching(true);
-      setNextPageToken(null);
-      setDrawResult(null);
-    }
-    setApiUnconfiguredMsg(null);
+  const handleFetchComments = React.useCallback(
+    async (appendPageToken?: string, options?: { autoOpenModal?: boolean }) => {
+      const isLoadMore = Boolean(appendPageToken);
+      if (!parsedVideoId) return;
+      if (isLoadMore) setLoadingMore(true);
+      else {
+        setFetching(true);
+        setNextPageToken(null);
+        setDrawResult(null);
+        setPagesLoaded(0);
+      }
+      setApiUnconfiguredMsg(null);
 
-    try {
-      const res = await fetch("/api/giveaways/youtube/comments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: videoUrl,
-          maxPages: 3,
-          pageToken: appendPageToken,
-        }),
-      });
-      const data = await res.json();
+      try {
+        const res = await fetch("/api/giveaways/youtube/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: videoUrl,
+            maxPages: 5,
+            includeReplies,
+            pageToken: appendPageToken,
+          }),
+        });
+        const data = await res.json();
 
-      if (!res.ok) {
-        if (data.videoTitle) setGiveawayTitle(data.videoTitle);
+        if (!res.ok) {
+          if (data.videoTitle) setGiveawayTitle(data.videoTitle);
+          if (data.channelTitle) setVideoChannel(data.channelTitle);
+          setApiUnconfiguredMsg(data.error || "Unable to fetch comments.");
+          toast({
+            title: "YouTube Comment Access Restricted",
+            description: data.error || "Unable to fetch comments.",
+            type: "error",
+          });
+          return;
+        }
+
+        if (data.configured === false) {
+          setApiConnected(false);
+          setApiUnconfiguredMsg(data.message);
+          toast({
+            title: "YouTube API Key Not Configured",
+            description: data.message,
+            type: "error",
+          });
+          return;
+        }
+
+        setApiConnected(true);
+        const incoming = (data.comments || []) as GiveawayComment[];
+        setComments((prev) => (isLoadMore ? [...prev, ...incoming] : incoming));
+        setNextPageToken(data.nextPageToken || null);
+        setPagesLoaded((prev) =>
+          isLoadMore ? prev + Number(data.pagesFetched || 1) : Number(data.pagesFetched || 1)
+        );
+        if (typeof data.totalCommentCountStat === "number") {
+          setTotalStatCount(data.totalCommentCountStat);
+        }
+        setDataSource("official_api");
+        if (data.videoTitle && !isLoadMore) setGiveawayTitle(data.videoTitle);
         if (data.channelTitle) setVideoChannel(data.channelTitle);
-        setApiUnconfiguredMsg(data.error || "Unable to fetch comments.");
+        if (data.channelId) setHostChannelId(data.channelId);
+        if (data.videoThumbnail) setVideoThumbnail(data.videoThumbnail);
+        if (data.channelAvatarUrl) setChannelAvatarUrl(data.channelAvatarUrl);
+        if (!isLoadMore && incoming.length > 0 && options?.autoOpenModal !== false) {
+          setFlowOpen(true);
+        }
         toast({
-          title: "YouTube Comment Access Restricted",
-          description: data.error || "Unable to fetch comments.",
+          title: isLoadMore ? "More comments loaded" : "Live comments imported",
+          description: `Loaded ${incoming.length} comments via YouTube Data API v3.`,
+          type: "success",
+        });
+      } catch {
+        toast({
+          title: "Network error",
+          description: "Could not reach YouTube comments route.",
           type: "error",
         });
-        return;
+      } finally {
+        setFetching(false);
+        setLoadingMore(false);
       }
+    },
+    [parsedVideoId, videoUrl, includeReplies, toast]
+  );
 
-      if (data.configured === false) {
-        setApiUnconfiguredMsg(data.message);
-        toast({
-          title: "YouTube API Key Not Configured",
-          description: "Use CSV Import fallback below.",
-          type: "info",
+  // Automatic fetch when a valid YouTube URL is entered (Requirement 5)
+  React.useEffect(() => {
+    if (!parsedVideoId || apiConnected === false) return;
+    const fetchSig = `${parsedVideoId}:${includeReplies}`;
+    if (lastAutoFetchedRef.current === fetchSig) return;
+
+    const timer = setTimeout(() => {
+      lastAutoFetchedRef.current = fetchSig;
+      void handleFetchComments(undefined, { autoOpenModal: false });
+    }, 550);
+    return () => clearTimeout(timer);
+  }, [parsedVideoId, includeReplies, apiConnected, handleFetchComments]);
+
+  const handleFetchAllRemaining = async () => {
+    let cursor = nextPageToken;
+    if (!cursor || !parsedVideoId) return;
+    setFetchingAll(true);
+    try {
+      let rounds = 0;
+      while (cursor && rounds < 6) {
+        const res: Response = await fetch("/api/giveaways/youtube/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: videoUrl,
+            maxPages: 10,
+            includeReplies,
+            pageToken: cursor,
+          }),
         });
-        return;
+        const data: {
+          comments?: GiveawayComment[];
+          pagesFetched?: number;
+          nextPageToken?: string | null;
+        } = await res.json();
+        if (!res.ok || !Array.isArray(data.comments)) break;
+        const incoming = data.comments as GiveawayComment[];
+        setComments((prev) => [...prev, ...incoming]);
+        setPagesLoaded((p) => p + Number(data.pagesFetched || 1));
+        cursor = data.nextPageToken || null;
+        setNextPageToken(cursor);
+        rounds += 1;
       }
-
-      const incoming = (data.comments || []) as GiveawayComment[];
-      setComments((prev) => (isLoadMore ? [...prev, ...incoming] : incoming));
-      setNextPageToken(data.nextPageToken || null);
-      setDataSource("official_api");
-      if (data.videoTitle && !isLoadMore) setGiveawayTitle(data.videoTitle);
-      if (data.channelTitle) setVideoChannel(data.channelTitle);
-      if (data.channelId) setHostChannelId(data.channelId);
-      if (data.videoThumbnail) setVideoThumbnail(data.videoThumbnail);
-      if (data.channelAvatarUrl) setChannelAvatarUrl(data.channelAvatarUrl);
-      if (!isLoadMore && incoming.length > 0) setFlowOpen(true);
       toast({
-        title: isLoadMore ? "More comments loaded" : "Live comments imported",
-        description: `Loaded ${incoming.length} comments via YouTube Data API v3.`,
+        title: "Pagination fetch complete",
+        description: cursor
+          ? "Loaded up to 6,000 more comments. Click again to load further pages."
+          : "All available YouTube comments have been imported.",
         type: "success",
       });
-    } catch {
-      toast({
-        title: "Network error",
-        description: "Could not reach YouTube comments route.",
-        type: "error",
-      });
     } finally {
-      setFetching(false);
-      setLoadingMore(false);
+      setFetchingAll(false);
     }
   };
 
-  const handleLoadSample = () => {
-    setComments(SAMPLE_YT_COMMENTS);
-    setDataSource("sample_dataset");
-    setDrawResult(null);
-    toast({
-      title: "Sample dataset loaded",
-      description: "Loaded 7 sample comments (marked as sample_dataset).",
-      type: "info",
-    });
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCsvText(reader.result);
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleParseCsv = () => {
@@ -236,7 +329,7 @@ export default function YouTubeGiveawayPage() {
       return {
         id: `csv-${i}-${Date.now()}`,
         username: username.startsWith("@") ? username : `@${username}`,
-        commentText: commentParts.join(",").trim() || "#LUCKYARENA entry",
+        commentText: commentParts.join(",").trim() || "CSV entry",
         commentedAt: new Date().toISOString(),
       };
     });
@@ -289,6 +382,9 @@ export default function YouTubeGiveawayPage() {
             winnerCount,
             deduplicateUsers,
             requiredKeyword,
+            minMentions,
+            minComments,
+            blockList: excludedUsersList,
             excludePreviousWinners,
             dataSource,
           }),
@@ -355,16 +451,30 @@ export default function YouTubeGiveawayPage() {
       {/* Step 1: Video Input & Metadata */}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#F5F5FF]">
               <YoutubeIcon className="h-4.5 w-4.5 text-red-400" />
-              Video Link &amp; Details
+              Video Link &amp; Live Fetch
             </h2>
-            {parsedVideoId ? (
-              <Badge variant="neutral">ID: {parsedVideoId}</Badge>
-            ) : videoUrl.trim() ? (
-              <Badge variant="danger">Invalid URL</Badge>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {apiConnected === true && (
+                <Badge variant="success">
+                  <CheckCircle2 className="h-3 w-3" />
+                  YouTube API Connected
+                </Badge>
+              )}
+              {apiConnected === false && (
+                <Badge variant="danger">
+                  <XCircle className="h-3 w-3" />
+                  API Key Missing
+                </Badge>
+              )}
+              {parsedVideoId ? (
+                <Badge variant="neutral">ID: {parsedVideoId}</Badge>
+              ) : videoUrl.trim() ? (
+                <Badge variant="danger">Invalid URL</Badge>
+              ) : null}
+            </div>
           </div>
 
           <div className="mt-4 space-y-4">
@@ -373,7 +483,7 @@ export default function YouTubeGiveawayPage() {
                 htmlFor="yt-url"
                 className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
               >
-                YouTube Video URL or 11-Character ID
+                YouTube Video URL or 11-Character ID (auto-fetches on paste)
               </label>
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <Input
@@ -383,7 +493,7 @@ export default function YouTubeGiveawayPage() {
                   placeholder="https://www.youtube.com/watch?v=..."
                 />
                 <Button
-                  onClick={() => handleFetchComments()}
+                  onClick={() => void handleFetchComments()}
                   disabled={fetching || !parsedVideoId}
                   className="shrink-0"
                 >
@@ -401,6 +511,40 @@ export default function YouTubeGiveawayPage() {
                 </p>
               )}
             </div>
+
+            {(fetching || fetchingAll || comments.length > 0) && (
+              <div className="rounded-xl border border-[#302D55] bg-[#100F26] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[#F5F5FF]">
+                    {fetching
+                      ? "Fetching comments via YouTube Data API v3..."
+                      : fetchingAll
+                      ? `Loading all remaining pages (${pagesLoaded} pages)...`
+                      : `Imported ${comments.length.toLocaleString()}${
+                          totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
+                        } comments (${pagesLoaded} page${pagesLoaded === 1 ? "" : "s"})`}
+                  </span>
+                  <span className="tabular-nums text-[#A78BFA]">
+                    {filteredPreview.length.toLocaleString()} eligible
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171632]">
+                  <div
+                    className={`h-full rounded-full bg-[#6366F1] transition-all duration-300 ${
+                      fetching || fetchingAll ? "animate-pulse" : ""
+                    }`}
+                    style={{
+                      width:
+                        fetching
+                          ? "35%"
+                          : totalStatCount && totalStatCount > 0
+                          ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
+                          : "100%",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -432,57 +576,78 @@ export default function YouTubeGiveawayPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 border-t border-[#302D55] pt-4">
-              <Button variant="outline" size="sm" onClick={handleLoadSample}>
-                <Sparkles className="h-3.5 w-3.5" />
-                Load Sample Dataset
-              </Button>
+              <div className="min-w-[200px]">
+                <ToggleSwitch
+                  id="yt-replies"
+                  label="Fetch Comment Replies"
+                  description="Also include thread replies"
+                  checked={includeReplies}
+                  onChange={setIncludeReplies}
+                />
+              </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowCsvBox((v) => !v)}
               >
                 <Upload className="h-3.5 w-3.5" />
-                Import CSV / Bulk Comments
+                {showCsvBox ? "Hide CSV Fallback" : "CSV Fallback"}
               </Button>
-              <span className="ml-auto flex items-center gap-3 text-xs text-[#A5A4C4]">
+              <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-[#A5A4C4]">
                 {nextPageToken && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={loadingMore}
-                    onClick={() => handleFetchComments(nextPageToken)}
-                  >
-                    {loadingMore ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : null}
-                    Load More Pages
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={loadingMore || fetchingAll}
+                      onClick={() => handleFetchComments(nextPageToken)}
+                    >
+                      {loadingMore ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : null}
+                      Load Next Batch
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={loadingMore || fetchingAll}
+                      onClick={handleFetchAllRemaining}
+                    >
+                      {fetchingAll ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : null}
+                      Fetch All Pages
+                    </Button>
+                  </>
                 )}
-                <span>
-                  Imported:{" "}
-                  <strong className="text-[#F5F5FF]">{comments.length}</strong>{" "}
-                  comments
-                </span>
               </span>
             </div>
 
             {showCsvBox && (
               <div className="space-y-2 rounded-lg border border-[#302D55] bg-[#100F26] p-4">
-                <label
-                  htmlFor="yt-csv"
-                  className="block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Paste one participant per line (`@username, comment text`)
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="yt-csv"
+                    className="block text-xs font-medium text-[#A5A4C4]"
+                  >
+                    Upload CSV or paste exported rows (`@username, comment text`)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".csv,.txt"
+                    onChange={handleFileUpload}
+                    className="text-xs text-[#A5A4C4]"
+                  />
+                </div>
                 <Textarea
                   id="yt-csv"
                   rows={4}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
-                  placeholder="@PlayerOne, Entering #LUCKYARENA!&#10;@PlayerTwo, Awesome stream #LUCKYARENA"
+                  placeholder="@PlayerOne, Comment text"
                 />
                 <Button size="sm" onClick={handleParseCsv}>
-                  Apply Imported Comments
+                  Apply CSV File
                 </Button>
               </div>
             )}
@@ -512,20 +677,74 @@ export default function YouTubeGiveawayPage() {
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="yt-winners"
+                    className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                  >
+                    Winners
+                  </label>
+                  <Input
+                    id="yt-winners"
+                    type="number"
+                    min={1}
+                    max={25}
+                    value={winnerCount}
+                    onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="yt-min-mentions"
+                    className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                  >
+                    Min @Mentions
+                  </label>
+                  <Select
+                    id="yt-min-mentions"
+                    value={minMentions}
+                    onChange={(e) => setMinMentions(Number(e.target.value))}
+                  >
+                    <option value={0}>Any (0+)</option>
+                    <option value={1}>1+ @mention</option>
+                    <option value={2}>2+ @mentions</option>
+                    <option value={3}>3+ @mentions</option>
+                  </Select>
+                </div>
+              </div>
+
               <div>
                 <label
-                  htmlFor="yt-winners"
+                  htmlFor="yt-min-comments"
                   className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
                 >
-                  Number of Winners
+                  Min Comments per User
+                </label>
+                <Select
+                  id="yt-min-comments"
+                  value={minComments}
+                  onChange={(e) => setMinComments(Number(e.target.value))}
+                >
+                  <option value={1}>At least 1 comment</option>
+                  <option value={2}>At least 2 comments</option>
+                  <option value={3}>At least 3 comments</option>
+                  <option value={5}>At least 5 comments</option>
+                </Select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="yt-exclude-users"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                >
+                  Exclude Usernames (Optional)
                 </label>
                 <Input
-                  id="yt-winners"
-                  type="number"
-                  min={1}
-                  max={25}
-                  value={winnerCount}
-                  onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
+                  id="yt-exclude-users"
+                  value={excludedUsersText}
+                  onChange={(e) => setExcludedUsersText(e.target.value)}
+                  placeholder="@bot_user, @spam_acc"
                 />
               </div>
 
@@ -616,13 +835,39 @@ export default function YouTubeGiveawayPage() {
               {deduplicateUsers ? "enabled" : "off"}
             </p>
           </div>
-          <div className="w-full sm:w-64">
-            <Input
-              aria-label="Filter loaded comments"
-              placeholder="Search username or text..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {filteredPreview.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  triggerCsvDownload(
+                    `youtube-participants-${parsedVideoId || "export"}.csv`,
+                    ["Username", "Comment", "Timestamp", "ChannelID", "ProfileURL", "CommentURL", "Type"],
+                    filteredPreview.map((c) => [
+                      c.username,
+                      c.commentText,
+                      c.commentedAt,
+                      c.authorChannelId || c.platformAccountId || "",
+                      c.profileUrl || "",
+                      c.directCommentUrl || "",
+                      c.isReply ? "Reply" : "TopComment",
+                    ])
+                  )
+                }
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </Button>
+            )}
+            <div className="w-full sm:w-64">
+              <Input
+                aria-label="Filter loaded comments"
+                placeholder="Search username or text..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
@@ -630,27 +875,25 @@ export default function YouTubeGiveawayPage() {
           {filteredPreview.length === 0 ? (
             <EmptyState
               icon={<Users className="h-5 w-5" />}
-              title="No Comments Loaded Yet"
-              description="Enter a YouTube URL and click Fetch Comments, or load the Sample Dataset / CSV import to test the cryptographic winner engine."
-              action={
-                <Button variant="outline" onClick={handleLoadSample}>
-                  Load Sample Comments
-                </Button>
-              }
+              title={fetching ? "Importing Comments..." : "No Comments Loaded Yet"}
+              description="Paste any public YouTube video or Shorts URL above — comments load automatically from YouTube Data API v3."
             />
           ) : (
             <div className="max-h-96 overflow-auto rounded-xl border border-[#302D55]">
-              <table className="w-full min-w-[440px] text-left text-sm">
+              <table className="w-full min-w-[540px] text-left text-sm">
                 <thead className="sticky top-0 border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-3">
-                      Username
+                      Creator / Channel
                     </th>
                     <th scope="col" className="px-4 py-3">
                       Comment
                     </th>
+                    <th scope="col" className="px-4 py-3">
+                      Time
+                    </th>
                     <th scope="col" className="px-4 py-3 text-right">
-                      Status
+                      Direct Link
                     </th>
                   </tr>
                 </thead>
@@ -658,7 +901,15 @@ export default function YouTubeGiveawayPage() {
                   {filteredPreview.map((c) => (
                     <tr key={c.id} className="hover:bg-[#1D1B3B]/60">
                       <td className="px-4 py-3 font-medium text-[#F5F5FF]">
-                        <div>{c.username}</div>
+                        <div className="flex items-center gap-2">
+                          <span>{c.username}</span>
+                          {c.isReply && (
+                            <Badge variant="neutral">
+                              <MessageSquare className="h-2.5 w-2.5" />
+                              Reply
+                            </Badge>
+                          )}
+                        </div>
                         {(c.authorChannelId || c.platformAccountId) && (
                           <div className="font-mono text-[10px] text-[#A78BFA]">
                             ID: {c.authorChannelId || c.platformAccountId}
@@ -668,8 +919,34 @@ export default function YouTubeGiveawayPage() {
                       <td className="px-4 py-3 text-[#A5A4C4]">
                         {c.commentText}
                       </td>
+                      <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-[#A5A4C4]">
+                        {formatShortDate(c.commentedAt)}
+                      </td>
                       <td className="px-4 py-3 text-right">
-                        <Badge variant="success">Eligible</Badge>
+                        <div className="flex justify-end gap-1.5">
+                          {c.directCommentUrl && (
+                            <a
+                              href={c.directCommentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#A78BFA] hover:border-[#6366F1]"
+                            >
+                              Comment
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                          {c.profileUrl && (
+                            <a
+                              href={c.profileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#F5F5FF] hover:border-[#6366F1]"
+                            >
+                              Channel
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -695,6 +972,9 @@ export default function YouTubeGiveawayPage() {
         dataSource={dataSource}
         initialWinnerCount={winnerCount}
         initialKeyword={requiredKeyword}
+        initialMinMentions={minMentions}
+        initialMinComments={minComments}
+        initialExcludedUsers={excludedUsersList}
         initialDeduplicate={deduplicateUsers}
         initialExcludePrevious={excludePreviousWinners}
         onDrawCompleted={(d) => setDrawResult(d)}

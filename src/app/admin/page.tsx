@@ -4,18 +4,24 @@ import React from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  Download,
+  ExternalLink,
   Gamepad2,
   ImageIcon,
   PlusCircle,
   RotateCcw,
+  Settings,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
+  Trophy,
   Upload,
   Users,
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/components/auth/auth-context";
+import { triggerCsvDownload } from "@/lib/csv";
 import {
   Badge,
   Button,
@@ -34,10 +40,24 @@ import type {
   CocDispute,
   CocPlayer,
   GameConfig,
+  GiveawayDrawLog,
   SiteAssets,
   UserProfile,
   UserRole,
 } from "@/lib/types";
+
+interface ApiConnectionsStatus {
+  youtubeConfigured: boolean;
+  metaInstagramConfigured: boolean;
+  instagramLoginConfigured: boolean;
+  facebookPageTokenConfigured: boolean;
+  emailOtpConfigured: boolean;
+  supabaseConfigured: boolean;
+  clashOfClansConfigured: boolean;
+  appUrl: string;
+  instagramCallbackUrl: string;
+  googleCallbackUrl: string;
+}
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -47,6 +67,12 @@ export default function AdminDashboardPage() {
   const [clans, setClans] = React.useState<CocClan[]>([]);
   const [players, setPlayers] = React.useState<CocPlayer[]>([]);
   const [disputes, setDisputes] = React.useState<CocDispute[]>([]);
+  const [giveawayDraws, setGiveawayDraws] = React.useState<GiveawayDrawLog[]>([]);
+  const [apiConnections, setApiConnections] =
+    React.useState<ApiConnectionsStatus | null>(null);
+  const [giveawayTab, setGiveawayTab] = React.useState<
+    "all" | "instagram" | "youtube"
+  >("all");
   const [auditLogs, setAuditLogs] = React.useState<AuditLogEntry[]>([]);
 
   // Site Assets & Custom Games state
@@ -74,6 +100,8 @@ export default function AdminDashboardPage() {
         setClans(d.clans || []);
         setPlayers(d.players || []);
         setDisputes(d.disputes || []);
+        setGiveawayDraws(d.giveawayDraws || []);
+        setApiConnections(d.apiConnections || null);
         setAuditLogs(d.auditLogs || []);
 
         if (a?.siteAssets) {
@@ -207,6 +235,267 @@ export default function AdminDashboardPage() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <div className="space-y-6">
+          {/* Giveaway Overview Metrics */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Card className="p-4">
+              <p className="text-[11px] font-semibold tracking-wider text-[#A5A4C4] uppercase">
+                Total Giveaways
+              </p>
+              <p className="font-display mt-1.5 text-2xl font-bold tabular-nums text-[#F5F5FF]">
+                {giveawayDraws.length}
+              </p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-[11px] font-semibold tracking-wider text-[#A5A4C4] uppercase">
+                Total Participants
+              </p>
+              <p className="font-display mt-1.5 text-2xl font-bold tabular-nums text-[#A78BFA]">
+                {giveawayDraws
+                  .reduce((sum, g) => sum + Number(g.eligibleCount || 0), 0)
+                  .toLocaleString()}
+              </p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-[11px] font-semibold tracking-wider text-[#A5A4C4] uppercase">
+                Instagram Giveaways
+              </p>
+              <p className="font-display mt-1.5 text-2xl font-bold tabular-nums text-pink-400">
+                {giveawayDraws.filter((g) => g.platform === "instagram").length}
+              </p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-[11px] font-semibold tracking-wider text-[#A5A4C4] uppercase">
+                YouTube Giveaways
+              </p>
+              <p className="font-display mt-1.5 text-2xl font-bold tabular-nums text-red-400">
+                {giveawayDraws.filter((g) => g.platform === "youtube").length}
+              </p>
+            </Card>
+          </div>
+
+          {/* API Connection Settings & Platform Health */}
+          {apiConnections && (
+            <Card className="p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+                    <Settings className="h-5 w-5 text-[#A78BFA]" />
+                    API Connection Settings &amp; OAuth Status
+                  </h2>
+                  <p className="mt-1 text-xs text-[#A5A4C4]">
+                    All API secrets stay server-side in environment variables. Callback URLs below are ready for Meta &amp; Google OAuth dashboards.
+                  </p>
+                </div>
+                <Badge variant="neutral">{apiConnections.appUrl}</Badge>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  {
+                    label: "YouTube Data API v3",
+                    ok: apiConnections.youtubeConfigured,
+                    hint: "Env: YOUTUBE_API_KEY",
+                  },
+                  {
+                    label: "Instagram & Meta OAuth",
+                    ok:
+                      apiConnections.metaInstagramConfigured ||
+                      apiConnections.instagramLoginConfigured,
+                    hint: "Env: META_APP_ID + META_APP_SECRET",
+                  },
+                  {
+                    label: "Facebook Page Token",
+                    ok: apiConnections.facebookPageTokenConfigured,
+                    hint: "Env: META_PAGE_ACCESS_TOKEN",
+                  },
+                  {
+                    label: "Email OTP (Resend)",
+                    ok: apiConnections.emailOtpConfigured,
+                    hint: "Env: RESEND_API_KEY",
+                  },
+                  {
+                    label: "Supabase DB & Auth",
+                    ok: apiConnections.supabaseConfigured,
+                    hint: "Env: NEXT_PUBLIC_SUPABASE_URL",
+                  },
+                  {
+                    label: "Clash of Clans API",
+                    ok: apiConnections.clashOfClansConfigured,
+                    hint: "Env: COC_API_TOKEN",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#302D55] bg-[#171632] px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-[#F5F5FF]">{item.label}</p>
+                      <p className="font-mono text-[10px] text-[#A5A4C4]">{item.hint}</p>
+                    </div>
+                    <Badge variant={item.ok ? "success" : "warning"}>
+                      {item.ok ? "Connected" : "Needs Key"}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 grid gap-2 text-[11px] text-[#A5A4C4] sm:grid-cols-2">
+                <div className="rounded-lg border border-[#302D55] bg-[#100F26] px-3 py-2">
+                  <span className="font-semibold text-[#F5F5FF]">Meta OAuth Redirect: </span>
+                  <code className="break-all text-[#A78BFA]">
+                    {apiConnections.instagramCallbackUrl}
+                  </code>
+                </div>
+                <div className="rounded-lg border border-[#302D55] bg-[#100F26] px-3 py-2">
+                  <span className="font-semibold text-[#F5F5FF]">Google OAuth Callback: </span>
+                  <code className="break-all text-[#A78BFA]">
+                    {apiConnections.googleCallbackUrl}
+                  </code>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Giveaway History Management & Winner Reports */}
+          <Card className="p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#F5F5FF]">
+                  <Trophy className="h-5 w-5 text-[#A78BFA]" />
+                  Giveaway History, Previous Winners &amp; Reports
+                </h2>
+                <p className="mt-1 text-xs text-[#A5A4C4]">
+                  Inspect Instagram and YouTube giveaways, download winner reports, or remove unwanted records.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    triggerCsvDownload(
+                      `luckyarena-winner-report-${Date.now()}.csv`,
+                      [
+                        "DrawID",
+                        "Platform",
+                        "GiveawayTitle",
+                        "Prize",
+                        "EligibleParticipants",
+                        "Winners",
+                        "CertificateCodes",
+                        "DataSource",
+                        "DrawnAt",
+                      ],
+                      giveawayDraws.map((g) => [
+                        g.id,
+                        g.platform,
+                        g.giveawayTitle,
+                        g.prizeTitle,
+                        g.eligibleCount,
+                        g.winners.map((w) => w.username).join(" | "),
+                        g.winners.map((w) => w.certificateCode).join(" | "),
+                        g.dataSource,
+                        g.drawnAt,
+                      ])
+                    )
+                  }
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Winner Report CSV
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const blob = new Blob(
+                      [JSON.stringify(giveawayDraws, null, 2)],
+                      { type: "application/json" }
+                    );
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `luckyarena-winner-report-${Date.now()}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  JSON
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(["all", "instagram", "youtube"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setGiveawayTab(tab)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                    giveawayTab === tab
+                      ? "border-[#6366F1] bg-[#6366F1] text-[#F5F5FF]"
+                      : "border-[#302D55] bg-[#171632] text-[#A5A4C4] hover:border-[#6366F1]"
+                  }`}
+                >
+                  {tab === "all" ? `All (${giveawayDraws.length})` : `${tab} (${giveawayDraws.filter((g) => g.platform === tab).length})`}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 max-h-96 space-y-2.5 overflow-y-auto pr-1">
+              {giveawayDraws
+                .filter((g) => giveawayTab === "all" || g.platform === giveawayTab)
+                .map((g) => (
+                  <div
+                    key={g.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#302D55] bg-[#171632] px-4 py-3 text-xs"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="primary">{g.platform.toUpperCase()}</Badge>
+                        <span className="font-semibold text-[#F5F5FF]">
+                          {g.giveawayTitle}
+                        </span>
+                        <span className="text-[#A5A4C4]">
+                          · {formatShortDate(g.drawnAt)}
+                        </span>
+                      </div>
+                      <p className="text-[#A5A4C4]">
+                        Winners:{" "}
+                        <span className="font-semibold text-[#A78BFA]">
+                          {g.winners.map((w) => w.username).join(", ") || "—"}
+                        </span>{" "}
+                        · Eligible: {g.eligibleCount.toLocaleString()} · Source:{" "}
+                        {g.dataSource}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/winners/${g.id}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#302D55] bg-[#100F26] px-2.5 text-[11px] font-medium text-[#A78BFA] hover:border-[#6366F1]"
+                      >
+                        Proof
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() =>
+                          adminPatch(
+                            { action: "delete_giveaway", drawId: g.id },
+                            `Deleted giveaway "${g.giveawayTitle}"`
+                          )
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </Card>
+
           {/* Replaceable Artwork & Hero Settings */}
           <Card id="assets" className="border-[#6366F1]/45 p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">

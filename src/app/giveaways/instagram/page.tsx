@@ -3,6 +3,9 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
   Info,
   Link2,
   Loader2,
@@ -10,6 +13,7 @@ import {
   Sparkles,
   Trophy,
   Users,
+  XCircle,
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/brand-icons";
 import { AppShell } from "@/components/layout/AppShell";
@@ -19,14 +23,16 @@ import {
   Card,
   EmptyState,
   Input,
+  Select,
   Textarea,
   ToggleSwitch,
 } from "@/components/ui/primitives";
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
+import { triggerCsvDownload } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
-import { extractInstagramShortcode } from "@/lib/utils";
+import { extractInstagramShortcode, formatShortDate } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
 
 interface IgMediaItem {
@@ -36,39 +42,6 @@ interface IgMediaItem {
   permalink?: string;
   shortcode?: string;
 }
-
-const SAMPLE_IG_COMMENTS: GiveawayComment[] = [
-  {
-    id: "ig-1",
-    username: "@mirage.esports",
-    commentText: "Entering with @obsidian.crown! #ARENA",
-    commentedAt: "2026-11-27T11:20:00.000Z",
-  },
-  {
-    id: "ig-2",
-    username: "@aria.valorant",
-    commentText: "Need that collector headset #ARENA",
-    commentedAt: "2026-11-27T11:25:00.000Z",
-  },
-  {
-    id: "ig-3",
-    username: "@aria.valorant",
-    commentText: "Second comment for boost #ARENA",
-    commentedAt: "2026-11-27T11:26:00.000Z",
-  },
-  {
-    id: "ig-4",
-    username: "@clash.rohan",
-    commentText: "TH17 Legend League push! #ARENA",
-    commentedAt: "2026-11-27T12:10:00.000Z",
-  },
-  {
-    id: "ig-5",
-    username: "@bgmi.sovereign",
-    commentText: "Squad ready for Saturday finals #ARENA",
-    commentedAt: "2026-11-27T12:40:00.000Z",
-  },
-];
 
 export default function InstagramGiveawayPage() {
   const { toast } = useToast();
@@ -84,7 +57,11 @@ export default function InstagramGiveawayPage() {
   const [selectedMediaId, setSelectedMediaId] = React.useState("");
   const [fetching, setFetching] = React.useState(false);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  const [fetchingAll, setFetchingAll] = React.useState(false);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [totalStatCount, setTotalStatCount] = React.useState<number | null>(null);
+  const [pagesLoaded, setPagesLoaded] = React.useState(0);
+  const [includeReplies, setIncludeReplies] = React.useState(false);
 
   const [giveawayTitle, setGiveawayTitle] = React.useState(
     "Instagram Giveaway"
@@ -92,12 +69,15 @@ export default function InstagramGiveawayPage() {
   const [prizeTitle, setPrizeTitle] = React.useState("Grand Giveaway Prize");
   const [comments, setComments] = React.useState<GiveawayComment[]>([]);
   const [dataSource, setDataSource] = React.useState<
-    "official_api" | "csv_import" | "manual_entry" | "sample_dataset"
+    "official_api" | "csv_import"
   >("official_api");
 
   // Filters
   const [deduplicateUsers, setDeduplicateUsers] = React.useState(true);
   const [requiredKeyword, setRequiredKeyword] = React.useState("");
+  const [minMentions, setMinMentions] = React.useState(0);
+  const [minComments, setMinComments] = React.useState(1);
+  const [excludedUsersText, setExcludedUsersText] = React.useState("");
   const [excludePreviousWinners, setExcludePreviousWinners] = React.useState(true);
   const [winnerCount, setWinnerCount] = React.useState(1);
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -112,6 +92,7 @@ export default function InstagramGiveawayPage() {
   const [drawing, setDrawing] = React.useState(false);
   const [rollingName, setRollingName] = React.useState<string | null>(null);
   const [drawResult, setDrawResult] = React.useState<GiveawayDrawLog | null>(null);
+  const lastAutoFetchedRef = React.useRef<string>("");
 
   const parsedShortcode = extractInstagramShortcode(postUrl);
 
@@ -155,13 +136,53 @@ export default function InstagramGiveawayPage() {
       .catch(() => { });
   }, [toast]);
 
+  const excludedUsersList = React.useMemo(
+    () =>
+      excludedUsersText
+        .split(/[\r\n,]+/)
+        .map((v) => v.trim())
+        .filter(Boolean),
+    [excludedUsersText]
+  );
+
   const filteredComments = React.useMemo(() => {
     const kw = requiredKeyword.trim().toLowerCase();
+    const blocked = new Set(
+      excludedUsersList.map((b) => b.toLowerCase().replace(/^@/, ""))
+    );
+
+    const matched: GiveawayComment[] = [];
+    for (const c of comments) {
+      const key = c.username.toLowerCase().replace(/^@/, "");
+      if (!key || blocked.has(key)) continue;
+      if (kw && !c.commentText.toLowerCase().includes(kw)) continue;
+      if (minMentions > 0) {
+        const mentions = c.commentText.match(/(?:^|\s)@[a-zA-Z0-9._]{2,}/g);
+        if ((mentions ? mentions.length : 0) < minMentions) continue;
+      }
+      matched.push(c);
+    }
+
+    let minCountFiltered = matched;
+    if (minComments > 1) {
+      const counts = new Map<string, number>();
+      for (const c of matched) {
+        const key =
+          c.platformAccountId ||
+          c.username.toLowerCase().replace(/^@/, "");
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      minCountFiltered = matched.filter((c) => {
+        const key =
+          c.platformAccountId ||
+          c.username.toLowerCase().replace(/^@/, "");
+        return (counts.get(key) || 0) >= minComments;
+      });
+    }
+
     const seen = new Set<string>();
     const list: GiveawayComment[] = [];
-
-    for (const c of comments) {
-      if (kw && !c.commentText.toLowerCase().includes(kw)) continue;
+    for (const c of minCountFiltered) {
       const key = c.username.toLowerCase().replace(/^@/, "");
       if (deduplicateUsers) {
         if (seen.has(key)) continue;
@@ -177,83 +198,176 @@ export default function InstagramGiveawayPage() {
       list.push(c);
     }
     return list;
-  }, [comments, requiredKeyword, deduplicateUsers, searchQuery]);
+  }, [
+    comments,
+    requiredKeyword,
+    minMentions,
+    minComments,
+    excludedUsersList,
+    deduplicateUsers,
+    searchQuery,
+  ]);
 
-  const handleFetchByLink = async (
-    appendCursor?: string,
-    overrideMediaId?: string
-  ) => {
-    const isMore = Boolean(appendCursor);
-    if (isMore) setLoadingMore(true);
-    else {
-      setFetching(true);
-      setNextCursor(null);
-      setDrawResult(null);
-      setApiNotice(null);
-    }
+  const handleFetchByLink = React.useCallback(
+    async (
+      appendCursor?: string,
+      overrideMediaId?: string,
+      options?: { autoOpenModal?: boolean }
+    ) => {
+      const isMore = Boolean(appendCursor);
+      if (isMore) setLoadingMore(true);
+      else {
+        setFetching(true);
+        setNextCursor(null);
+        setDrawResult(null);
+        setApiNotice(null);
+        setPagesLoaded(0);
+      }
 
+      try {
+        const res = await fetch("/api/giveaways/instagram/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: overrideMediaId ? undefined : postUrl,
+            mediaId: overrideMediaId || selectedMediaId || undefined,
+            accessToken: manualAccessToken.trim() || undefined,
+            graphHost,
+            includeReplies,
+            maxPages: 5,
+            after: appendCursor,
+          }),
+        });
+        const data = await res.json();
+
+        if (data.tokenExpired) {
+          setIgConnected(false);
+          setIgUsername(null);
+          setMediaList([]);
+          setApiNotice(data.error);
+          toast({
+            title: "Instagram token expired",
+            description: data.error,
+            type: "error",
+          });
+          return;
+        }
+
+        if (!res.ok) {
+          setApiNotice(data.error || "Unable to fetch comments for this link.");
+          toast({
+            title: "Could not load comments",
+            description: data.error || "Check the post link or account connection.",
+            type: "error",
+          });
+          return;
+        }
+
+        if (data.configured === false || data.needsOAuth) {
+          const noticeMsg = data.needsOAuth
+            ? "Connect your Instagram Professional account first using Meta OAuth to pull live comments from this link."
+            : "Live Instagram OAuth is not configured on this server yet (META_APP_ID & META_APP_SECRET are missing). Paste a Meta Graph API Access Token or import a CSV export below.";
+          setApiNotice(noticeMsg);
+          toast({
+            title: data.needsOAuth
+              ? "Connect Instagram account"
+              : "Meta API credentials needed",
+            description: noticeMsg,
+            type: "info",
+          });
+          return;
+        }
+
+        const incoming = (data.comments || []) as GiveawayComment[];
+        setComments((prev) => (isMore ? [...prev, ...incoming] : incoming));
+        setNextCursor(data.nextCursor || null);
+        setPagesLoaded((prev) =>
+          isMore ? prev + Number(data.pagesFetched || 1) : Number(data.pagesFetched || 1)
+        );
+        if (typeof data.commentsCountStat === "number") {
+          setTotalStatCount(data.commentsCountStat);
+        }
+        if (data.mediaId) setSelectedMediaId(data.mediaId);
+        if (data.graphHost === "instagram" || data.graphHost === "facebook") {
+          setGraphHost(data.graphHost);
+        }
+        if (data.igUsername) setIgUsername(data.igUsername);
+        if (data.postThumbnailUrl) setPostThumbnailUrl(data.postThumbnailUrl);
+        if (data.postCaption && !isMore) {
+          setGiveawayTitle(data.postCaption.slice(0, 64));
+        }
+        setDataSource("official_api");
+        if (!isMore && incoming.length > 0 && options?.autoOpenModal !== false) {
+          setFlowOpen(true);
+        }
+        toast({
+          title: isMore ? "Loaded more comments" : "Comments imported",
+          description: `${incoming.length} comments fetched from Instagram.`,
+          type: "success",
+        });
+      } finally {
+        setFetching(false);
+        setLoadingMore(false);
+      }
+    },
+    [postUrl, selectedMediaId, manualAccessToken, graphHost, includeReplies, toast]
+  );
+
+  // Automatic fetch when URL is entered and IG OAuth or Token is active
+  React.useEffect(() => {
+    if (!parsedShortcode || (!igConnected && !manualAccessToken.trim())) return;
+    const sig = `${parsedShortcode}:${includeReplies}:${Boolean(manualAccessToken.trim())}`;
+    if (lastAutoFetchedRef.current === sig) return;
+
+    const timer = setTimeout(() => {
+      lastAutoFetchedRef.current = sig;
+      void handleFetchByLink(undefined, undefined, { autoOpenModal: false });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [parsedShortcode, igConnected, manualAccessToken, includeReplies, handleFetchByLink]);
+
+  const handleFetchAllRemaining = async () => {
+    let cursor = nextCursor;
+    if (!cursor) return;
+    setFetchingAll(true);
     try {
-      const res = await fetch("/api/giveaways/instagram/comments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: overrideMediaId ? undefined : postUrl,
-          mediaId: overrideMediaId || selectedMediaId || undefined,
-          accessToken: manualAccessToken.trim() || undefined,
-          graphHost,
-          maxPages: 3,
-          after: appendCursor,
-        }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setApiNotice(data.error || "Unable to fetch comments for this link.");
-        toast({
-          title: "Could not load comments",
-          description: data.error || "Check the post link or account connection.",
-          type: "error",
+      let rounds = 0;
+      while (cursor && rounds < 6) {
+        const res: Response = await fetch("/api/giveaways/instagram/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: selectedMediaId ? undefined : postUrl,
+            mediaId: selectedMediaId || undefined,
+            accessToken: manualAccessToken.trim() || undefined,
+            graphHost,
+            includeReplies,
+            maxPages: 10,
+            after: cursor,
+          }),
         });
-        return;
+        const data: {
+          comments?: GiveawayComment[];
+          pagesFetched?: number;
+          nextCursor?: string | null;
+        } = await res.json();
+        if (!res.ok || !Array.isArray(data.comments)) break;
+        const incoming = data.comments as GiveawayComment[];
+        setComments((prev) => [...prev, ...incoming]);
+        setPagesLoaded((p) => p + Number(data.pagesFetched || 1));
+        cursor = data.nextCursor || null;
+        setNextCursor(cursor);
+        rounds += 1;
       }
-
-      if (data.configured === false || data.needsOAuth) {
-        const noticeMsg = data.needsOAuth
-          ? "Connect your Instagram Professional account first using Meta OAuth to pull live comments from this link."
-          : "Live Instagram fetching is not enabled on this server yet (META_APP_ID & META_APP_SECRET are empty). You can paste comments from this post or load sample entries below.";
-        setApiNotice(noticeMsg);
-        toast({
-          title: data.needsOAuth
-            ? "Connect Instagram account"
-            : "Meta API not configured on server",
-          description: noticeMsg,
-          type: "info",
-        });
-        return;
-      }
-
-      const incoming = (data.comments || []) as GiveawayComment[];
-      setComments((prev) => (isMore ? [...prev, ...incoming] : incoming));
-      setNextCursor(data.nextCursor || null);
-      if (data.mediaId) setSelectedMediaId(data.mediaId);
-      if (data.graphHost === "instagram" || data.graphHost === "facebook") {
-        setGraphHost(data.graphHost);
-      }
-      if (data.igUsername) setIgUsername(data.igUsername);
-      if (data.postThumbnailUrl) setPostThumbnailUrl(data.postThumbnailUrl);
-      if (data.postCaption && !isMore) {
-        setGiveawayTitle(data.postCaption.slice(0, 64));
-      }
-      setDataSource("official_api");
-      if (!isMore && incoming.length > 0) setFlowOpen(true);
       toast({
-        title: isMore ? "Loaded more comments" : "Comments imported",
-        description: `${incoming.length} comments fetched from Instagram.`,
+        title: "Pagination fetch complete",
+        description: cursor
+          ? "Loaded more pages. Click Fetch All Remaining to continue."
+          : "All available Instagram comments imported.",
         type: "success",
       });
     } finally {
-      setFetching(false);
-      setLoadingMore(false);
+      setFetchingAll(false);
     }
   };
 
@@ -263,18 +377,6 @@ export default function InstagramGiveawayPage() {
     setIgUsername(null);
     setMediaList([]);
     toast({ title: "Instagram disconnected", type: "info" });
-  };
-
-  const handleLoadSamplePost = () => {
-    setComments(SAMPLE_IG_COMMENTS);
-    setDataSource("sample_dataset");
-    setDrawResult(null);
-    setApiNotice(null);
-    toast({
-      title: "Sample comments loaded",
-      description: "5 sample entries ready to test the picker.",
-      type: "info",
-    });
   };
 
   const handleApplyPaste = () => {
@@ -298,19 +400,20 @@ export default function InstagramGiveawayPage() {
       }
       const cleanHandle = (handle || `ig_user_${i + 1}`).replace(/^@+/, "");
       return {
-        id: `ig-man-${i}-${Date.now()}`,
+        id: `ig-csv-${i}-${Date.now()}`,
         username: `@${cleanHandle}`,
+        profileUrl: `https://www.instagram.com/${encodeURIComponent(cleanHandle)}/`,
         commentText: comment || "Giveaway entry",
         commentedAt: new Date().toISOString(),
       };
     });
     setComments(imported);
-    setDataSource("manual_entry");
+    setDataSource("csv_import");
     setShowPasteBox(false);
     setDrawResult(null);
     setApiNotice(null);
     toast({
-      title: "Entries added",
+      title: "CSV entries imported",
       description: `Loaded ${imported.length} participants.`,
       type: "success",
     });
@@ -357,6 +460,9 @@ export default function InstagramGiveawayPage() {
             winnerCount,
             deduplicateUsers,
             requiredKeyword,
+            minMentions,
+            minComments,
+            blockList: excludedUsersList,
             excludePreviousWinners,
             dataSource,
           }),
@@ -415,6 +521,19 @@ export default function InstagramGiveawayPage() {
             </h2>
 
             <div className="flex flex-wrap items-center gap-2">
+              {igConnected ? (
+                <Badge variant="success">
+                  <CheckCircle2 className="h-3 w-3" />
+                  OAuth Connected
+                </Badge>
+              ) : metaConfigured ? (
+                <Badge variant="primary">OAuth Ready</Badge>
+              ) : (
+                <Badge variant="warning">
+                  <XCircle className="h-3 w-3" />
+                  Meta App Needed
+                </Badge>
+              )}
               {parsedShortcode && (
                 <Badge variant="neutral">Post {parsedShortcode}</Badge>
               )}
@@ -505,16 +624,43 @@ export default function InstagramGiveawayPage() {
                       onClick={() => setShowPasteBox(true)}
                       className="inline-flex h-7 items-center rounded-lg border border-[#302D55] bg-[#1D1B3B] px-2.5 text-[11px] font-medium text-[#F5F5FF] hover:border-[#6366F1]"
                     >
-                      Paste Comments Now
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleLoadSamplePost}
-                      className="inline-flex h-7 items-center rounded-lg border border-[#302D55] bg-[#100F26] px-2.5 text-[11px] font-medium text-[#A78BFA] hover:border-[#6366F1]"
-                    >
-                      Load Sample Comments
+                      CSV Fallback
                     </button>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {(fetching || fetchingAll || comments.length > 0) && (
+              <div className="rounded-xl border border-[#302D55] bg-[#100F26] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[#F5F5FF]">
+                    {fetching
+                      ? "Fetching Instagram comments via Meta Graph API..."
+                      : fetchingAll
+                      ? `Loading all comment pages (${pagesLoaded})...`
+                      : `Imported ${comments.length.toLocaleString()}${
+                          totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
+                        } comments (${pagesLoaded} page${pagesLoaded === 1 ? "" : "s"})`}
+                  </span>
+                  <span className="tabular-nums text-[#A78BFA]">
+                    {filteredComments.length.toLocaleString()} eligible
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171632]">
+                  <div
+                    className={`h-full rounded-full bg-[#8B5CF6] transition-all duration-300 ${
+                      fetching || fetchingAll ? "animate-pulse" : ""
+                    }`}
+                    style={{
+                      width:
+                        fetching
+                          ? "35%"
+                          : totalStatCount && totalStatCount > 0
+                          ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
+                          : "100%",
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -581,12 +727,20 @@ export default function InstagramGiveawayPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-[#302D55] pt-4 text-xs">
+              <div className="min-w-[180px]">
+                <ToggleSwitch
+                  id="ig-replies"
+                  label="Include Replies"
+                  checked={includeReplies}
+                  onChange={setIncludeReplies}
+                />
+              </div>
               <button
                 type="button"
-                onClick={handleLoadSamplePost}
+                onClick={() => setShowTokenBox((v) => !v)}
                 className="font-medium text-[#A78BFA] hover:text-[#F5F5FF]"
               >
-                Load sample comments
+                {showTokenBox ? "Hide Meta token" : "Use Meta Access Token"}
               </button>
               <span className="text-[#302D55]">•</span>
               <button
@@ -594,29 +748,34 @@ export default function InstagramGiveawayPage() {
                 onClick={() => setShowPasteBox((v) => !v)}
                 className="font-medium text-[#A5A4C4] hover:text-[#F5F5FF]"
               >
-                {showPasteBox ? "Hide manual paste" : "Paste comments manually"}
+                {showPasteBox ? "Hide CSV fallback" : "CSV / export fallback"}
               </button>
-              <span className="text-[#302D55]">•</span>
-              <button
-                type="button"
-                onClick={() => setShowTokenBox((v) => !v)}
-                className="font-medium text-[#A5A4C4] hover:text-[#F5F5FF]"
-              >
-                {showTokenBox ? "Hide Meta token" : "Use Meta Access Token"}
-              </button>
-              <span className="ml-auto flex items-center gap-3 text-[#A5A4C4]">
+              <span className="ml-auto flex flex-wrap items-center gap-2 text-[#A5A4C4]">
                 {nextCursor && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={loadingMore}
-                    onClick={() => handleFetchByLink(nextCursor)}
-                  >
-                    {loadingMore ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : null}
-                    Load More
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={loadingMore || fetchingAll}
+                      onClick={() => handleFetchByLink(nextCursor)}
+                    >
+                      {loadingMore ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : null}
+                      Load More
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={loadingMore || fetchingAll}
+                      onClick={handleFetchAllRemaining}
+                    >
+                      {fetchingAll ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : null}
+                      Fetch All Pages
+                    </Button>
+                  </>
                 )}
                 <span>
                   Loaded:{" "}
@@ -704,20 +863,74 @@ export default function InstagramGiveawayPage() {
                 placeholder="e.g. #giveaway"
               />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="ig-cnt"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                >
+                  Winners
+                </label>
+                <Input
+                  id="ig-cnt"
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={winnerCount}
+                  onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="ig-min-mentions"
+                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                >
+                  Min @Mentions
+                </label>
+                <Select
+                  id="ig-min-mentions"
+                  value={minMentions}
+                  onChange={(e) => setMinMentions(Number(e.target.value))}
+                >
+                  <option value={0}>Any (0+)</option>
+                  <option value={1}>1+ @mention</option>
+                  <option value={2}>2+ @mentions</option>
+                  <option value={3}>3+ @mentions</option>
+                </Select>
+              </div>
+            </div>
+
             <div>
               <label
-                htmlFor="ig-cnt"
+                htmlFor="ig-min-comments"
                 className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
               >
-                Number of Winners
+                Min Comments per User
+              </label>
+              <Select
+                id="ig-min-comments"
+                value={minComments}
+                onChange={(e) => setMinComments(Number(e.target.value))}
+              >
+                <option value={1}>At least 1 comment</option>
+                <option value={2}>At least 2 comments</option>
+                <option value={3}>At least 3 comments</option>
+                <option value={5}>At least 5 comments</option>
+              </Select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="ig-exclude-users"
+                className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+              >
+                Exclude Usernames (Optional)
               </label>
               <Input
-                id="ig-cnt"
-                type="number"
-                min={1}
-                max={25}
-                value={winnerCount}
-                onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
+                id="ig-exclude-users"
+                value={excludedUsersText}
+                onChange={(e) => setExcludedUsersText(e.target.value)}
+                placeholder="@spam_account, @bot_user"
               />
             </div>
 
@@ -814,13 +1027,38 @@ export default function InstagramGiveawayPage() {
               {deduplicateUsers ? "Duplicate users removed" : "All comments included"}
             </p>
           </div>
-          <div className="w-full sm:w-64">
-            <Input
-              aria-label="Filter loaded Instagram comments"
-              placeholder="Search username or comment..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {filteredComments.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  triggerCsvDownload(
+                    `instagram-participants-${parsedShortcode || "export"}.csv`,
+                    ["Username", "Comment", "Timestamp", "CommentID", "ProfileURL", "PostURL"],
+                    filteredComments.map((c) => [
+                      c.username,
+                      c.commentText,
+                      c.commentedAt,
+                      c.externalCommentId || c.id,
+                      c.profileUrl || "",
+                      c.directCommentUrl || "",
+                    ])
+                  )
+                }
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </Button>
+            )}
+            <div className="w-full sm:w-64">
+              <Input
+                aria-label="Filter loaded Instagram comments"
+                placeholder="Search username or comment..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
@@ -828,12 +1066,12 @@ export default function InstagramGiveawayPage() {
           {filteredComments.length === 0 ? (
             <EmptyState
               icon={<Users className="h-5 w-5" />}
-              title="No comments loaded yet"
-              description="Paste an Instagram post or reel URL above and click Fetch Comments to begin."
+              title={fetching ? "Importing Comments..." : "No comments loaded yet"}
+              description="Connect your Instagram Professional account (or provide a Meta Graph API token) and enter a post or reel URL above."
             />
           ) : (
             <div className="max-h-96 overflow-y-auto rounded-xl border border-[#302D55]">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[540px] text-left text-sm">
                 <thead className="sticky top-0 border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-3">
@@ -842,8 +1080,11 @@ export default function InstagramGiveawayPage() {
                     <th scope="col" className="px-4 py-3">
                       Comment
                     </th>
+                    <th scope="col" className="px-4 py-3">
+                      Time
+                    </th>
                     <th scope="col" className="px-4 py-3 text-right">
-                      Status
+                      Profile / Link
                     </th>
                   </tr>
                 </thead>
@@ -861,8 +1102,34 @@ export default function InstagramGiveawayPage() {
                       <td className="px-4 py-3 text-[#A5A4C4]">
                         {c.commentText}
                       </td>
+                      <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-[#A5A4C4]">
+                        {formatShortDate(c.commentedAt)}
+                      </td>
                       <td className="px-4 py-3 text-right">
-                        <Badge variant="success">Eligible</Badge>
+                        <div className="flex justify-end gap-1.5">
+                          {c.directCommentUrl && (
+                            <a
+                              href={c.directCommentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#A78BFA] hover:border-[#6366F1]"
+                            >
+                              Post
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                          {c.profileUrl && (
+                            <a
+                              href={c.profileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#F5F5FF] hover:border-[#6366F1]"
+                            >
+                              Profile
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -886,6 +1153,9 @@ export default function InstagramGiveawayPage() {
         dataSource={dataSource}
         initialWinnerCount={winnerCount}
         initialKeyword={requiredKeyword}
+        initialMinMentions={minMentions}
+        initialMinComments={minComments}
+        initialExcludedUsers={excludedUsersList}
         initialDeduplicate={deduplicateUsers}
         initialExcludePrevious={excludePreviousWinners}
         onDrawCompleted={(d) => setDrawResult(d)}

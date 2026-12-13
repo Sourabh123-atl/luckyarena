@@ -1,11 +1,39 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { fetchWithRetry } from "@/lib/http-retry";
 import { getIntegrationStatus } from "@/lib/env";
 import { extractInstagramShortcode } from "@/lib/utils";
+import type { GiveawayComment } from "@/lib/types";
 import {
   IG_HOST_COOKIE,
   IG_TOKEN_COOKIE,
 } from "@/app/api/auth/instagram/callback/route";
+
+function isTokenExpired(
+  status: number,
+  errPayload?: { error?: { code?: number; error_subcode?: number } } | null
+): boolean {
+  const code = errPayload?.error?.code;
+  const sub = errPayload?.error?.error_subcode;
+  return status === 401 || code === 190 || sub === 463 || sub === 467;
+}
+
+function expiredTokenResponse(message?: string) {
+  const res = NextResponse.json(
+    {
+      configured: true,
+      tokenExpired: true,
+      needsOAuth: true,
+      error:
+        message ||
+        "Your Instagram OAuth token expired or was revoked. Reconnect your Instagram Professional account.",
+    },
+    { status: 401 }
+  );
+  res.cookies.set(IG_TOKEN_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
+  res.cookies.set(IG_HOST_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
+  return res;
+}
 
 export async function GET() {
   const status = getIntegrationStatus();
@@ -78,12 +106,15 @@ async function findMediaByShortcode(
   let batches = 0;
 
   while (mediaPageUrl && batches < 4) {
-    const mediaRes: Response = await fetch(mediaPageUrl, { cache: "no-store" });
+    const mediaRes: Response = await fetchWithRetry(mediaPageUrl);
     const mediaData = (await mediaRes.json()) as {
       data?: GraphMediaItem[];
       paging?: { next?: string };
-      error?: { message?: string };
+      error?: { message?: string; code?: number; error_subcode?: number };
     };
+    if (isTokenExpired(mediaRes.status, mediaData)) {
+      return { error: "__TOKEN_EXPIRED__" };
+    }
     if (!mediaRes.ok || mediaData?.error) {
       return {
         error:
@@ -111,7 +142,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const rawUrl = String(body?.url || "").trim();
     const directMediaId = String(body?.mediaId || "").trim();
-    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 10);
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 25);
+    const includeReplies = Boolean(body?.includeReplies);
     const initialAfter = body?.after ? String(body.after) : undefined;
 
     const shortcode = rawUrl ? extractInstagramShortcode(rawUrl) : null;
@@ -170,13 +202,15 @@ export async function POST(request: Request) {
 
     // Resolve Instagram post/reel link shortcode via Facebook Graph API or Instagram Login API
     if (!resolvedMediaId && shortcode) {
-      const pagesRes = await fetch(
+      const pagesRes = await fetchWithRetry(
         `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(
           accessToken
-        )}`,
-        { cache: "no-store" }
+        )}`
       );
       const pagesData = await pagesRes.json();
+      if (isTokenExpired(pagesRes.status, pagesData)) {
+        return expiredTokenResponse(pagesData?.error?.message);
+      }
       const igAccount = !pagesData?.error
         ? (pagesData.data || []).find(
             (p: {
@@ -195,6 +229,9 @@ export async function POST(request: Request) {
           shortcode,
           accessToken
         );
+        if (result.error === "__TOKEN_EXPIRED__") {
+          return expiredTokenResponse();
+        }
         if (result.error) {
           return NextResponse.json(
             { configured: true, error: result.error },
@@ -218,13 +255,15 @@ export async function POST(request: Request) {
         commentsCountStat = result.media.comments_count;
       } else {
         // Fallback: Try official Instagram API with Instagram Login (graph.instagram.com)
-        const meRes = await fetch(
+        const meRes = await fetchWithRetry(
           `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(
             accessToken
-          )}`,
-          { cache: "no-store" }
+          )}`
         );
         const meData = await meRes.json();
+        if (isTokenExpired(meRes.status, meData)) {
+          return expiredTokenResponse(meData?.error?.message);
+        }
 
         if (!meRes.ok || meData?.error) {
           const detail =
@@ -247,6 +286,9 @@ export async function POST(request: Request) {
           shortcode,
           accessToken
         );
+        if (result.error === "__TOKEN_EXPIRED__") {
+          return expiredTokenResponse();
+        }
         if (result.error) {
           return NextResponse.json(
             { configured: true, error: result.error },
@@ -281,39 +323,37 @@ export async function POST(request: Request) {
       );
     }
 
-    const comments: Array<{
-      id: string;
-      externalCommentId: string;
-      directCommentUrl?: string;
-      profileUrl?: string;
-      username: string;
-      commentText: string;
-      commentedAt: string;
-    }> = [];
+    const comments: GiveawayComment[] = [];
     let afterCursor = initialAfter;
     let pagesFetched = 0;
 
     while (pagesFetched < maxPages) {
       const params = new URLSearchParams({
-        fields: "id,text,username,timestamp",
+        fields: includeReplies
+          ? "id,text,username,timestamp,replies{id,text,username,timestamp}"
+          : "id,text,username,timestamp",
         limit: "100",
         access_token: accessToken,
       });
       if (afterCursor) params.set("after", afterCursor);
 
-      const res = await fetch(
+      const res = await fetchWithRetry(
         `${graphBase}/${encodeURIComponent(
           resolvedMediaId
-        )}/comments?${params.toString()}`,
-        { cache: "no-store" }
+        )}/comments?${params.toString()}`
       );
 
       if (!res.ok) {
-        const errText = await res.text();
+        const errData = await res.json().catch(() => null);
+        if (isTokenExpired(res.status, errData)) {
+          return expiredTokenResponse(errData?.error?.message);
+        }
+        const errMsg =
+          errData?.error?.message || `Instagram Graph API error (${res.status})`;
         return NextResponse.json(
           {
             configured: true,
-            error: `Instagram Graph API error (${res.status}): ${errText.slice(0, 180)}`,
+            error: errMsg,
           },
           { status: 502 }
         );
@@ -336,6 +376,29 @@ export async function POST(request: Request) {
           commentText: c.text || "",
           commentedAt: c.timestamp || new Date().toISOString(),
         });
+        if (includeReplies && Array.isArray(c.replies?.data)) {
+          for (const rep of c.replies.data) {
+            const repUser = rep.username
+              ? String(rep.username).replace(/^@/, "")
+              : "";
+            comments.push({
+              id: rep.id,
+              externalCommentId: rep.id,
+              directCommentUrl:
+                postPermalink ||
+                (rawUrl ? rawUrl : undefined) ||
+                (shortcode ? `https://www.instagram.com/p/${shortcode}/` : undefined),
+              profileUrl: repUser
+                ? `https://www.instagram.com/${encodeURIComponent(repUser)}/`
+                : undefined,
+              username: repUser ? `@${repUser}` : "@instagram_user",
+              commentText: rep.text || "",
+              commentedAt: rep.timestamp || new Date().toISOString(),
+              isReply: true,
+              parentCommentId: c.id,
+            });
+          }
+        }
       }
 
       pagesFetched += 1;
@@ -357,6 +420,7 @@ export async function POST(request: Request) {
       commentsCountStat: commentsCountStat ?? comments.length,
       igUsername,
       comments,
+      pagesFetched,
       hasMorePages: Boolean(afterCursor),
       nextCursor: afterCursor || null,
       dataSource: "official_api",

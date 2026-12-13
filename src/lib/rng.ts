@@ -9,6 +9,7 @@ export interface DrawOptions {
   requiredKeyword?: string;
   requiredMention?: string;
   minMentions?: number;
+  minComments?: number;
   blockList?: string[];
   bonusUsers?: string[];
   prizesByRank?: string[];
@@ -22,6 +23,7 @@ export interface DrawExecutionResult {
   duplicatesRemoved: number;
   filteredByMentionsCount: number;
   filteredByBlockListCount: number;
+  filteredByMinCommentsCount?: number;
   snapshotSha256: string;
   rngAlgorithm: "node:crypto.randomInt";
   winners: GiveawayWinnerRecord[];
@@ -48,6 +50,7 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     requiredKeyword,
     requiredMention,
     minMentions = 0,
+    minComments = 1,
     blockList = [],
     bonusUsers = [],
     prizesByRank = [],
@@ -96,6 +99,28 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     if (requireSubscriberOnly && p.isSubscriber === false) return false;
     return true;
   });
+
+  let filteredByMinCommentsCount = 0;
+  const safeMinComments = Math.max(1, Math.floor(minComments));
+  if (safeMinComments > 1) {
+    const commentCounts = new Map<string, number>();
+    for (const item of filtered) {
+      const key =
+        item.platformAccountId ||
+        item.authorChannelId ||
+        item.username.trim().toLowerCase().replace(/^@/, "");
+      commentCounts.set(key, (commentCounts.get(key) || 0) + 1);
+    }
+    const beforeCount = filtered.length;
+    filtered = filtered.filter((item) => {
+      const key =
+        item.platformAccountId ||
+        item.authorChannelId ||
+        item.username.trim().toLowerCase().replace(/^@/, "");
+      return (commentCounts.get(key) || 0) >= safeMinComments;
+    });
+    filteredByMinCommentsCount = beforeCount - filtered.length;
+  }
 
   let duplicatesRemoved = 0;
   if (deduplicateUsers) {
@@ -185,6 +210,7 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     duplicatesRemoved,
     filteredByMentionsCount,
     filteredByBlockListCount,
+    filteredByMinCommentsCount,
     snapshotSha256,
     rngAlgorithm: "node:crypto.randomInt",
     winners,

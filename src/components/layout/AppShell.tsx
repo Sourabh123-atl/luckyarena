@@ -34,6 +34,7 @@ import {
   YoutubeIcon,
 } from "@/components/ui/brand-icons";
 import { BrandLogo } from "./BrandLogo";
+import { ThemeToggle } from "./ThemeToggle";
 import { useAuth } from "@/components/auth/auth-context";
 import { cn } from "@/lib/utils";
 
@@ -371,9 +372,10 @@ export function AppShell({
               </div>
             </div>
 
-            {actions && (
-              <div className="flex flex-wrap items-center gap-2">{actions}</div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {actions}
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 

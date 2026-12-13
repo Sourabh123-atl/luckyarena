@@ -1,12 +1,56 @@
 import { NextResponse } from "next/server";
+import { fetchWithRetry } from "@/lib/http-retry";
 import { extractYouTubeVideoId } from "@/lib/utils";
 import type { GiveawayComment } from "@/lib/types";
+
+interface YouTubeRawComment {
+  id: string;
+  snippet?: {
+    authorChannelId?: { value?: string };
+    authorDisplayName?: string;
+    authorProfileImageUrl?: string;
+    textDisplay?: string;
+    publishedAt?: string;
+    likeCount?: number;
+  };
+}
+
+function mapYoutubeComment(
+  raw: YouTubeRawComment,
+  videoId: string,
+  extra?: { isReply?: boolean; parentCommentId?: string }
+): GiveawayComment | null {
+  const s = raw?.snippet;
+  if (!s || !raw.id) return null;
+  const authorChId = s.authorChannelId?.value || undefined;
+  return {
+    id: raw.id,
+    externalCommentId: raw.id,
+    authorChannelId: authorChId,
+    platformAccountId: authorChId,
+    directCommentUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(
+      videoId
+    )}&lc=${encodeURIComponent(raw.id)}`,
+    profileUrl: authorChId
+      ? `https://www.youtube.com/channel/${encodeURIComponent(authorChId)}`
+      : undefined,
+    username: s.authorDisplayName || "YouTube User",
+    displayName: s.authorDisplayName || "YouTube User",
+    avatarUrl: s.authorProfileImageUrl,
+    commentText: s.textDisplay || "",
+    commentedAt: s.publishedAt || new Date().toISOString(),
+    likeCount: Number(s.likeCount || 0),
+    isReply: extra?.isReply,
+    parentCommentId: extra?.parentCommentId,
+  };
+}
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const urlOrId = String(body?.url || "");
-    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 10);
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 25);
+    const includeReplies = Boolean(body?.includeReplies);
     const initialPageToken = body?.pageToken ? String(body.pageToken) : undefined;
     const videoId = extractYouTubeVideoId(urlOrId);
 
@@ -31,11 +75,10 @@ export async function POST(request: Request) {
     }
 
     // Fetch video snippet, status & liveStreamingDetails metadata
-    const videoRes = await fetch(
+    const videoRes = await fetchWithRetry(
       `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,liveStreamingDetails&id=${encodeURIComponent(
         videoId
-      )}&key=${encodeURIComponent(apiKey)}`,
-      { cache: "no-store" }
+      )}&key=${encodeURIComponent(apiKey)}`
     );
 
     if (!videoRes.ok) {
@@ -64,7 +107,7 @@ export async function POST(request: Request) {
 
     while (pagesFetched < maxPages) {
       const params = new URLSearchParams({
-        part: "snippet",
+        part: includeReplies ? "snippet,replies" : "snippet",
         videoId,
         maxResults: "100",
         textFormat: "plainText",
@@ -72,9 +115,8 @@ export async function POST(request: Request) {
       });
       if (pageToken) params.set("pageToken", pageToken);
 
-      const res = await fetch(
-        `https://www.googleapis.com/youtube/v3/commentThreads?${params.toString()}`,
-        { cache: "no-store" }
+      const res = await fetchWithRetry(
+        `https://www.googleapis.com/youtube/v3/commentThreads?${params.toString()}`
       );
 
       if (!res.ok) {
@@ -85,11 +127,12 @@ export async function POST(request: Request) {
 
         // Try fallback via allThreadsRelatedToChannelId when direct videoId returns 403
         if (res.status === 403 && videoItem.snippet?.channelId && !initialPageToken) {
-          const chRes = await fetch(
-            `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${encodeURIComponent(
+          const chRes = await fetchWithRetry(
+            `https://www.googleapis.com/youtube/v3/commentThreads?part=${
+              includeReplies ? "snippet,replies" : "snippet"
+            }&allThreadsRelatedToChannelId=${encodeURIComponent(
               videoItem.snippet.channelId
-            )}&maxResults=100&textFormat=plainText&key=${encodeURIComponent(apiKey)}`,
-            { cache: "no-store" }
+            )}&maxResults=100&textFormat=plainText&key=${encodeURIComponent(apiKey)}`
           );
           if (chRes.ok) {
             const chData = await chRes.json();
@@ -99,30 +142,20 @@ export async function POST(request: Request) {
             );
             if (matched.length > 0) {
               for (const item of matched) {
-                const top = item.snippet?.topLevelComment;
-                const s = top?.snippet;
-                if (!s) continue;
-                const authorChId = s.authorChannelId?.value || undefined;
-                comments.push({
-                  id: top.id,
-                  externalCommentId: top.id,
-                  authorChannelId: authorChId,
-                  platformAccountId: authorChId,
-                  directCommentUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(
-                    videoId
-                  )}&lc=${encodeURIComponent(top.id)}`,
-                  profileUrl: authorChId
-                    ? `https://www.youtube.com/channel/${encodeURIComponent(
-                      authorChId
-                    )}`
-                    : undefined,
-                  username: s.authorDisplayName || "YouTube User",
-                  displayName: s.authorDisplayName || "YouTube User",
-                  avatarUrl: s.authorProfileImageUrl,
-                  commentText: s.textDisplay || "",
-                  commentedAt: s.publishedAt || new Date().toISOString(),
-                  likeCount: Number(s.likeCount || 0),
-                });
+                const top = item.snippet?.topLevelComment as YouTubeRawComment | undefined;
+                if (top) {
+                  const mappedTop = mapYoutubeComment(top, videoId);
+                  if (mappedTop) comments.push(mappedTop);
+                  if (includeReplies && Array.isArray(item.replies?.comments)) {
+                    for (const reply of item.replies.comments as YouTubeRawComment[]) {
+                      const mappedReply = mapYoutubeComment(reply, videoId, {
+                        isReply: true,
+                        parentCommentId: top.id,
+                      });
+                      if (mappedReply) comments.push(mappedReply);
+                    }
+                  }
+                }
               }
               return NextResponse.json({
                 configured: true,
@@ -132,6 +165,8 @@ export async function POST(request: Request) {
                 channelTitle: videoItem.snippet?.channelTitle,
                 totalCommentCountStat: comments.length,
                 comments,
+                pagesFetched: 1,
+                includeReplies,
                 hasMorePages: false,
                 nextPageToken: null,
                 dataSource: "official_api",
@@ -143,11 +178,13 @@ export async function POST(request: Request) {
         const friendlyError =
           reason === "commentsDisabled"
             ? `Comments are disabled on "${videoItem.snippet?.title || videoId}".`
-            : res.status === 403 && videoItem.liveStreamingDetails
-              ? `YouTube restricts Data API v3 comment retrieval (403 forbidden) on this finished livestream ("${videoItem.snippet?.title}"). Standard videos/Shorts on this channel work directly, or you can paste/import entries via CSV below.`
-              : res.status === 403
-                ? `YouTube restricted API comment access (403 ${reason || "forbidden"}) for "${videoItem.snippet?.title || videoId}". Try another video on the channel or use CSV Import below.`
-                : `YouTube commentThreads.list error (${res.status}): ${apiMessage}`;
+            : reason === "quotaExceeded"
+              ? "YouTube Data API daily quota reached. Please try again later or import exported comments via CSV."
+              : res.status === 403 && videoItem.liveStreamingDetails
+                ? `YouTube restricts Data API v3 comment retrieval (403 forbidden) on this finished livestream ("${videoItem.snippet?.title}"). Standard videos/Shorts on this channel work directly, or you can import entries via CSV.`
+                : res.status === 403
+                  ? `YouTube restricted API comment access (403 ${reason || "forbidden"}) for "${videoItem.snippet?.title || videoId}".`
+                  : `YouTube commentThreads.list error (${res.status}): ${apiMessage}`;
 
         return NextResponse.json(
           {
@@ -162,28 +199,19 @@ export async function POST(request: Request) {
 
       const data = await res.json();
       for (const item of data.items || []) {
-        const top = item.snippet?.topLevelComment;
-        const s = top?.snippet;
-        if (!s) continue;
-        const authorChId = s.authorChannelId?.value || undefined;
-        comments.push({
-          id: top.id,
-          externalCommentId: top.id,
-          authorChannelId: authorChId,
-          platformAccountId: authorChId,
-          directCommentUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(
-            videoId
-          )}&lc=${encodeURIComponent(top.id)}`,
-          profileUrl: authorChId
-            ? `https://www.youtube.com/channel/${encodeURIComponent(authorChId)}`
-            : undefined,
-          username: s.authorDisplayName || "YouTube User",
-          displayName: s.authorDisplayName || "YouTube User",
-          avatarUrl: s.authorProfileImageUrl,
-          commentText: s.textDisplay || "",
-          commentedAt: s.publishedAt || new Date().toISOString(),
-          likeCount: Number(s.likeCount || 0),
-        });
+        const top = item.snippet?.topLevelComment as YouTubeRawComment | undefined;
+        if (!top) continue;
+        const mappedTop = mapYoutubeComment(top, videoId);
+        if (mappedTop) comments.push(mappedTop);
+        if (includeReplies && Array.isArray(item.replies?.comments)) {
+          for (const reply of item.replies.comments as YouTubeRawComment[]) {
+            const mappedReply = mapYoutubeComment(reply, videoId, {
+              isReply: true,
+              parentCommentId: top.id,
+            });
+            if (mappedReply) comments.push(mappedReply);
+          }
+        }
       }
 
       pagesFetched += 1;
@@ -200,11 +228,10 @@ export async function POST(request: Request) {
     let channelAvatarUrl: string | undefined;
     if (videoItem.snippet?.channelId) {
       try {
-        const chAvatarRes = await fetch(
+        const chAvatarRes = await fetchWithRetry(
           `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${encodeURIComponent(
             videoItem.snippet.channelId
-          )}&key=${encodeURIComponent(apiKey)}`,
-          { cache: "no-store" }
+          )}&key=${encodeURIComponent(apiKey)}`
         );
         if (chAvatarRes.ok) {
           const chAvatarJson = await chAvatarRes.json();
@@ -227,6 +254,8 @@ export async function POST(request: Request) {
       channelAvatarUrl,
       totalCommentCountStat: Number(videoItem.statistics?.commentCount || comments.length),
       comments,
+      pagesFetched,
+      includeReplies,
       hasMorePages: Boolean(pageToken),
       nextPageToken: pageToken || null,
       dataSource: "official_api",

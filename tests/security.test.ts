@@ -20,6 +20,7 @@ import {
 } from "../src/lib/security/risk-engine";
 import { runProtectedDraw } from "../src/lib/security/winner-protection";
 import { syncSupabaseUserToStore } from "../src/lib/supabase/sync-user";
+import { buildCsvDocument } from "../src/lib/csv";
 import { executeSecureDraw } from "../src/lib/rng";
 import {
   extractFacebookPostId,
@@ -651,5 +652,64 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     );
     assert.equal(unVer?.emailVerified, false);
     assert.equal(unVer?.level, "none");
+  });
+
+  it("18. Enforces minComments before deduplication and safely exports formula-escaped CSV", async () => {
+    const store = createInitialStore();
+    const out = await runProtectedDraw(store, {
+      giveawayId: "gw-min-comments",
+      giveawayTitle: "Min Comments Rule Test",
+      prizeTitle: "Creator Pass",
+      platform: "youtube",
+      hostUsername: "@HostCreator",
+      winnerCount: 1,
+      deduplicateUsers: true,
+      minComments: 2,
+      excludePreviousWinners: false,
+      requireSubscriberOnly: false,
+      dataSource: "official_api",
+      participants: [
+        {
+          id: "c1",
+          authorChannelId: "UC_QUALIFIED",
+          platformAccountId: "UC_QUALIFIED",
+          username: "@QualifiedUser",
+          commentText: "First comment #WIN",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "c2",
+          authorChannelId: "UC_QUALIFIED",
+          platformAccountId: "UC_QUALIFIED",
+          username: "@QualifiedUser",
+          commentText: "Second comment #WIN",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "c3",
+          authorChannelId: "UC_ONE_COMMENT",
+          platformAccountId: "UC_ONE_COMMENT",
+          username: "@SingleCommenter",
+          commentText: "Only one comment #WIN",
+          commentedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    assert.equal(out.draw.eligibleCount, 1);
+    assert.equal(out.draw.winners[0].username, "@QualifiedUser");
+    assert.ok(
+      out.exclusions.some((e) => e.reasonCode === "MIN_COMMENTS_NOT_MET")
+    );
+
+    const csv = buildCsvDocument(
+      ["Username", "Comment"],
+      [
+        ["@QualifiedUser", 'Hi, "win" now'],
+        ["@FormulaBot", "=CMD|'/C calc'!A0"],
+      ]
+    );
+    assert.ok(csv.includes('"@QualifiedUser","Hi, ""win"" now"'));
+    assert.ok(csv.includes(`"'=CMD|'/C calc'!A0"`));
   });
 });

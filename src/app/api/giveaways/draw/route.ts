@@ -51,6 +51,7 @@ export async function POST(request: Request) {
       requiredKeyword: String(body?.requiredKeyword || "").trim(),
       requiredMention: String(body?.requiredMention || "").trim(),
       minMentions: Math.min(Math.max(0, Number(body?.minMentions || 0)), 10),
+      minComments: Math.min(Math.max(1, Number(body?.minComments || 1)), 20),
       blockList: Array.isArray(body?.blockList)
         ? body.blockList.map((b: unknown) => String(b))
         : [],

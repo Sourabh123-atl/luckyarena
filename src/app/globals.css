@@ -36,9 +36,78 @@
 html {
   background-color: var(--bg-main);
   color: var(--text-primary);
-  color-scheme: dark;
+  color-scheme: dark light;
   scroll-behavior: smooth;
   overflow-x: clip;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg-main: #F4F6FC;
+  --bg-secondary: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #EEF0FA;
+  --text-primary: #141232;
+  --text-secondary: #4D4B74;
+  --border-subtle: #D8DBF0;
+  --border-glow: rgba(99, 102, 241, 0.35);
+}
+
+/* Light-mode surface and ink adaptations preserving accent buttons & overlays */
+html[data-theme="light"] .bg-\[\#100F26\],
+html[data-theme="light"] .bg-\[\#100F26\]\/95,
+html[data-theme="light"] .bg-\[\#100F26\]\/90 {
+  background-color: #F4F6FC !important;
+}
+
+html[data-theme="light"] .bg-\[\#171632\],
+html[data-theme="light"] .bg-\[\#171632\]\/95,
+html[data-theme="light"] .bg-\[\#1D1B3B\],
+html[data-theme="light"] .bg-\[\#1D1B3B\]\/95 {
+  background-color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .bg-\[\#26234A\],
+html[data-theme="light"] .hover\:bg-\[\#26234A\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#1D1B3B\]\/60:hover,
+html[data-theme="light"] .hover\:bg-\[\#26234A\]\/50:hover {
+  background-color: #ECEFFA !important;
+}
+
+html[data-theme="light"] .border-\[\#302D55\] {
+  border-color: #D8DBF0 !important;
+}
+
+html[data-theme="light"] .divide-\[\#302D55\] > :not(:last-child) {
+  border-color: #E2E5F5 !important;
+}
+
+html[data-theme="light"] .text-\[\#F5F5FF\] {
+  color: #141232 !important;
+}
+
+html[data-theme="light"] .bg-\[\#6366F1\].text-\[\#F5F5FF\],
+html[data-theme="light"] .bg-\[\#6366F1\] .text-\[\#F5F5FF\],
+html[data-theme="light"] .bg-\[\#8B5CF6\].text-\[\#F5F5FF\],
+html[data-theme="light"] [style*="background-color"].text-\[\#F5F5FF\],
+html[data-theme="light"] [style*="background-color"] .text-\[\#F5F5FF\],
+html[data-theme="light"] .from-\[\#6366F1\].text-\[\#F5F5FF\] {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .text-\[\#A5A4C4\] {
+  color: #4D4B74 !important;
+}
+
+html[data-theme="light"] .text-\[\#A78BFA\] {
+  color: #5B21B6 !important;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #F4F6FC;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #C7CBE6;
 }
 
 body {

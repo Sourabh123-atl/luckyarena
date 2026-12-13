@@ -1,17 +1,34 @@
 import { NextResponse } from "next/server";
+import { getIntegrationStatus } from "@/lib/env";
 import { appendAuditLog, readStore, writeStore } from "@/lib/store";
 import type { UserRole } from "@/lib/types";
 
 export async function GET() {
   const store = await readStore();
+  const status = getIntegrationStatus();
   return NextResponse.json({
-    users: store.users,
+    users: store.users.map((u) => ({ ...u, passwordHash: undefined })),
     clans: store.cocClans,
     players: store.cocPlayers,
     tournaments: store.tournaments,
     cocTournaments: store.cocTournaments,
     disputes: store.cocDisputes,
+    giveawayDraws: store.giveawayDraws,
     auditLogs: store.auditLogs,
+    apiConnections: {
+      youtubeConfigured: status.youtube,
+      metaInstagramConfigured: status.metaInstagram,
+      instagramLoginConfigured: Boolean(
+        process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET
+      ),
+      facebookPageTokenConfigured: Boolean(process.env.META_PAGE_ACCESS_TOKEN),
+      emailOtpConfigured: Boolean(process.env.RESEND_API_KEY),
+      supabaseConfigured: status.supabase,
+      clashOfClansConfigured: status.clashOfClans,
+      appUrl: status.appUrl,
+      instagramCallbackUrl: `${status.appUrl}/api/auth/instagram/callback`,
+      googleCallbackUrl: `${status.appUrl}/auth/callback`,
+    },
   });
 }
 
@@ -83,6 +100,23 @@ export async function PATCH(request: Request) {
         summary: `Updated ${user.username} role=${user.role}, suspended=${Boolean(
           user.isSuspended
         )}.`,
+      });
+    } else if (action === "delete_giveaway") {
+      const drawId = String(body?.drawId || "");
+      const idx = store.giveawayDraws.findIndex((g) => g.id === drawId);
+      if (idx === -1) {
+        return NextResponse.json(
+          { error: "Giveaway record not found." },
+          { status: 404 }
+        );
+      }
+      const [removed] = store.giveawayDraws.splice(idx, 1);
+      await appendAuditLog(store, {
+        actor: "admin",
+        action: "ADMIN_GIVEAWAY_DELETED",
+        entityType: "giveaway_draw",
+        entityId: drawId,
+        summary: `Deleted ${removed.platform.toUpperCase()} giveaway "${removed.giveawayTitle}".`,
       });
     } else {
       return NextResponse.json({ error: "Unsupported admin action." }, { status: 400 });

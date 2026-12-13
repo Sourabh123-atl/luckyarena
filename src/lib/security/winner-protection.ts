@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { executeSecureDraw } from "../rng";
+import { countMentionsInText, executeSecureDraw } from "../rng";
 import { appendAuditLog, appendSecurityAuditLog } from "../store";
 import { checkEligibilityRequirements, getOrCreateVerification } from "./risk-engine";
 import type {
@@ -30,6 +30,7 @@ export interface ProtectedDrawParams {
   requiredKeyword?: string;
   requiredMention?: string;
   minMentions?: number;
+  minComments?: number;
   blockList?: string[];
   bonusUsers?: string[];
   prizesByRank?: string[];
@@ -124,6 +125,39 @@ export async function runProtectedDraw(
   let heldSkippedCount = 0;
   let duplicateSocialBlocked = 0;
 
+  // When minComments > 1, count comments per social/handle across active rules before deduping
+  const safeMinComments = Math.max(1, Math.floor(params.minComments || 1));
+  const blockedNorms = new Set(
+    (params.blockList || []).map((u) => u.trim().toLowerCase().replace(/^@/, ""))
+  );
+  const kwLower = params.requiredKeyword?.trim().toLowerCase() || "";
+  const mentionLower = params.requiredMention
+    ? params.requiredMention.trim().toLowerCase().replace(/^@/, "")
+    : "";
+  const minMentionsReq = params.minMentions || 0;
+  const preCounts = new Map<string, number>();
+  if (safeMinComments > 1) {
+    const preSeenCommentIds = new Set<string>();
+    for (const c of params.participants) {
+      if (c.externalCommentId) {
+        if (preSeenCommentIds.has(c.externalCommentId)) continue;
+        preSeenCommentIds.add(c.externalCommentId);
+      }
+      const h = c.username.trim().toLowerCase().replace(/^@/, "");
+      if (!h || blockedNorms.has(h) || excludedWinnerSet.has(h)) continue;
+      if (kwLower && !c.commentText.toLowerCase().includes(kwLower)) continue;
+      if (mentionLower && !c.commentText.toLowerCase().includes(`@${mentionLower}`)) {
+        continue;
+      }
+      if (minMentionsReq > 0 && countMentionsInText(c.commentText) < minMentionsReq) {
+        continue;
+      }
+      if (params.requireSubscriberOnly && c.isSubscriber === false) continue;
+      const key = c.platformAccountId || c.authorChannelId || h;
+      preCounts.set(key, (preCounts.get(key) || 0) + 1);
+    }
+  }
+
   for (const comment of params.participants) {
     const normHandle = comment.username.trim().toLowerCase().replace(/^@/, "");
     if (!normHandle) continue;
@@ -187,6 +221,24 @@ export async function runProtectedDraw(
         createdAt: nowIso,
       });
       continue;
+    }
+
+    if (safeMinComments > 1) {
+      const socialOrHandle =
+        comment.platformAccountId || comment.authorChannelId || normHandle;
+      if ((preCounts.get(socialOrHandle) || 0) < safeMinComments) {
+        exclusions.push({
+          id: `excl-${randomUUID().slice(0, 8)}`,
+          giveawayId,
+          snapshotId,
+          userId: comment.userId,
+          handle: comment.username,
+          reasonCode: "MIN_COMMENTS_NOT_MET",
+          reasonDetail: `Requires at least ${safeMinComments} qualifying comments.`,
+          createdAt: nowIso,
+        });
+        continue;
+      }
     }
 
     // Deduplicate by official platformAccountId / YouTube authorChannelId when available
@@ -261,6 +313,7 @@ export async function runProtectedDraw(
     requiredKeyword: params.requiredKeyword,
     requiredMention: params.requiredMention,
     minMentions: params.minMentions || 0,
+    minComments: 1,
     blockList: params.blockList || [],
     bonusUsers: params.bonusUsers || [],
     prizesByRank: params.prizesByRank || [],

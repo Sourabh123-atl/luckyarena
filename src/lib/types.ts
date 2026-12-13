@@ -304,6 +304,8 @@ export interface GiveawayComment {
   likeCount?: number;
   subscriberCount?: number;
   isSubscriber?: boolean;
+  isReply?: boolean;
+  parentCommentId?: string;
 }
 
 export interface GiveawayWinnerRecord {

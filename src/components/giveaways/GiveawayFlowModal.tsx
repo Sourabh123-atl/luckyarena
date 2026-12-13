@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Award,
   Check,
+  Download,
   ExternalLink,
   Minus,
   Plus,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Input, Select, Textarea, ToggleSwitch } from "@/components/ui/primitives";
 import { WinnerCheckActions } from "./WinnerCheckActions";
+import { triggerCsvDownload } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
 import type {
   GiveawayComment,
@@ -68,6 +70,9 @@ export interface GiveawayFlowModalProps {
   dataSource: "official_api" | "csv_import" | "manual_entry" | "sample_dataset";
   initialWinnerCount?: number;
   initialKeyword?: string;
+  initialMinMentions?: number;
+  initialMinComments?: number;
+  initialExcludedUsers?: string[];
   initialDeduplicate?: boolean;
   initialExcludePrevious?: boolean;
   onDrawCompleted?: (draw: GiveawayDrawLog) => void;
@@ -88,6 +93,9 @@ export function GiveawayFlowModal({
   dataSource,
   initialWinnerCount = 1,
   initialKeyword = "",
+  initialMinMentions = 0,
+  initialMinComments = 1,
+  initialExcludedUsers = [],
   initialDeduplicate = true,
   initialExcludePrevious = true,
   onDrawCompleted,
@@ -116,8 +124,18 @@ export function GiveawayFlowModal({
   const [accentColor, setAccentColor] = React.useState("#6366F1");
 
   // Advanced filters
-  const [enableMinMentions, setEnableMinMentions] = React.useState(false);
-  const [minMentions, setMinMentions] = React.useState(1);
+  const [enableMinMentions, setEnableMinMentions] = React.useState(
+    initialMinMentions > 0
+  );
+  const [minMentions, setMinMentions] = React.useState(
+    Math.max(1, initialMinMentions)
+  );
+  const [enableMinComments, setEnableMinComments] = React.useState(
+    initialMinComments > 1
+  );
+  const [minComments, setMinComments] = React.useState(
+    Math.max(2, initialMinComments)
+  );
   const [enableHashtag, setEnableHashtag] = React.useState(
     Boolean(initialKeyword)
   );
@@ -126,8 +144,13 @@ export function GiveawayFlowModal({
   const [requiredMention, setRequiredMention] = React.useState("");
   const [enableBonusChances, setEnableBonusChances] = React.useState(false);
   const [bonusListText, setBonusListText] = React.useState("");
-  const [enableBlockList, setEnableBlockList] = React.useState(false);
-  const [blockListText, setBlockListText] = React.useState("");
+  const [enableBlockList, setEnableBlockList] = React.useState(
+    initialExcludedUsers.length > 0
+  );
+  const [blockListText, setBlockListText] = React.useState(
+    initialExcludedUsers.join(", ")
+  );
+  const [rerollExcludedUsers, setRerollExcludedUsers] = React.useState<string[]>([]);
 
   // Execution & reveal state
   const [submitting, setSubmitting] = React.useState(false);
@@ -152,6 +175,13 @@ export function GiveawayFlowModal({
       setExcludePastWinners(initialExcludePrevious);
       setHashtagFilter(initialKeyword);
       setEnableHashtag(Boolean(initialKeyword));
+      setEnableMinMentions(initialMinMentions > 0);
+      setMinMentions(Math.max(1, initialMinMentions));
+      setEnableMinComments(initialMinComments > 1);
+      setMinComments(Math.max(2, initialMinComments));
+      setEnableBlockList(initialExcludedUsers.length > 0);
+      setBlockListText(initialExcludedUsers.join(", "));
+      setRerollExcludedUsers([]);
       setDrawResult(null);
       setRevealedCount(0);
     });
@@ -161,6 +191,9 @@ export function GiveawayFlowModal({
     initialDeduplicate,
     initialExcludePrevious,
     initialKeyword,
+    initialMinMentions,
+    initialMinComments,
+    initialExcludedUsers,
   ]);
 
   const parsedBlockList = React.useMemo(
@@ -191,12 +224,12 @@ export function GiveawayFlowModal({
     const mentionTgt = enableMentionTarget
       ? requiredMention.trim().toLowerCase().replace(/^@/, "")
       : "";
-    const blocked = new Set(
-      parsedBlockList.map((b) => b.toLowerCase().replace(/^@/, ""))
-    );
-    const seen = new Set<string>();
-    const out: GiveawayComment[] = [];
+    const blocked = new Set([
+      ...parsedBlockList.map((b) => b.toLowerCase().replace(/^@/, "")),
+      ...rerollExcludedUsers.map((b) => b.toLowerCase().replace(/^@/, "")),
+    ]);
 
+    const preMatched: GiveawayComment[] = [];
     for (const c of comments) {
       const norm = c.username.trim().toLowerCase().replace(/^@/, "");
       if (!norm || blocked.has(norm)) continue;
@@ -208,6 +241,33 @@ export function GiveawayFlowModal({
         const matches = c.commentText.match(/(?:^|\s)@[a-zA-Z0-9._]{2,}/g);
         if ((matches ? matches.length : 0) < minMentions) continue;
       }
+      preMatched.push(c);
+    }
+
+    const activeMinComments = enableMinComments ? Math.max(2, minComments) : 1;
+    let counted = preMatched;
+    if (activeMinComments > 1) {
+      const counts = new Map<string, number>();
+      for (const c of preMatched) {
+        const key =
+          c.platformAccountId ||
+          c.authorChannelId ||
+          c.username.trim().toLowerCase().replace(/^@/, "");
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      counted = preMatched.filter((c) => {
+        const key =
+          c.platformAccountId ||
+          c.authorChannelId ||
+          c.username.trim().toLowerCase().replace(/^@/, "");
+        return (counts.get(key) || 0) >= activeMinComments;
+      });
+    }
+
+    const seen = new Set<string>();
+    const out: GiveawayComment[] = [];
+    for (const c of counted) {
+      const norm = c.username.trim().toLowerCase().replace(/^@/, "");
       if (excludeDuplicates) {
         if (seen.has(norm)) continue;
         seen.add(norm);
@@ -223,7 +283,10 @@ export function GiveawayFlowModal({
     requiredMention,
     enableMinMentions,
     minMentions,
+    enableMinComments,
+    minComments,
     parsedBlockList,
+    rerollExcludedUsers,
     excludeDuplicates,
   ]);
 
@@ -269,7 +332,7 @@ export function GiveawayFlowModal({
   }, [stage]);
 
   // Execute cryptographically random protected draw + run reveal animation
-  const handleRunReveal = async () => {
+  const handleRunReveal = async (extraExcluded: string[] = rerollExcludedUsers) => {
     setSubmitting(true);
     try {
       const res = await fetch("/api/giveaways/draw", {
@@ -291,7 +354,8 @@ export function GiveawayFlowModal({
           requiredKeyword: enableHashtag ? hashtagFilter : "",
           requiredMention: enableMentionTarget ? requiredMention : "",
           minMentions: enableMinMentions ? minMentions : 0,
-          blockList: parsedBlockList,
+          minComments: enableMinComments ? minComments : 1,
+          blockList: [...parsedBlockList, ...extraExcluded],
           bonusUsers: parsedBonusList,
           prizesByRank: enableCustomPrizes ? prizesByRank : [],
           excludePreviousWinners: excludePastWinners,
@@ -666,6 +730,24 @@ export function GiveawayFlowModal({
                     )}
 
                     <ToggleSwitch
+                      id="adv-min-comments"
+                      checked={enableMinComments}
+                      onChange={setEnableMinComments}
+                      label="Minimum Comments per User"
+                    />
+                    {enableMinComments && (
+                      <Select
+                        value={minComments}
+                        onChange={(e) => setMinComments(Number(e.target.value))}
+                      >
+                        <option value={2}>At least 2 comments</option>
+                        <option value={3}>At least 3 comments</option>
+                        <option value={4}>At least 4 comments</option>
+                        <option value={5}>At least 5 comments</option>
+                      </Select>
+                    )}
+
+                    <ToggleSwitch
                       id="adv-hashtag"
                       checked={enableHashtag}
                       onChange={setEnableHashtag}
@@ -968,9 +1050,29 @@ export function GiveawayFlowModal({
                       Back to Rules
                     </Button>
                     <Button
+                      variant="outline"
+                      onClick={() =>
+                        triggerCsvDownload(
+                          `${platform}-participants-${Date.now()}.csv`,
+                          ["Username", "Comment", "CommentedAt", "AccountID", "ProfileURL", "CommentURL"],
+                          filteredComments.map((c) => [
+                            c.username,
+                            c.commentText,
+                            c.commentedAt,
+                            c.authorChannelId || c.platformAccountId || "",
+                            c.profileUrl || "",
+                            c.directCommentUrl || "",
+                          ])
+                        )
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Export CSV
+                    </Button>
+                    <Button
                       size="lg"
                       disabled={submitting}
-                      onClick={handleRunReveal}
+                      onClick={() => void handleRunReveal()}
                       className="flex-1"
                       style={{ backgroundColor: accentColor }}
                     >
@@ -1197,17 +1299,52 @@ export function GiveawayFlowModal({
                   <div className="flex flex-wrap gap-2.5 pt-2">
                     <Button
                       variant="outline"
-                      onClick={() => setStage("setup")}
+                      disabled={submitting}
+                      onClick={() => {
+                        const justWon = drawResult.winners.map((w) => w.username);
+                        const nextExcl = Array.from(
+                          new Set([...rerollExcludedUsers, ...justWon])
+                        );
+                        setRerollExcludedUsers(nextExcl);
+                        void handleRunReveal(nextExcl);
+                      }}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Draw Again
+                      Reroll Winner(s)
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => setStage("setup")}
+                    >
+                      Rules
                     </Button>
                     <Button
                       variant="outline"
                       onClick={() => setStage("participants")}
                     >
                       <Users className="h-3.5 w-3.5" />
-                      Plotted IDs ({filteredComments.length})
+                      Plotted ({filteredComments.length})
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        triggerCsvDownload(
+                          `${platform}-winners-${drawResult.id}.csv`,
+                          ["Rank", "Username", "Prize", "CertificateCode", "WinningComment", "ProfileURL", "CommentURL"],
+                          drawResult.winners.map((w) => [
+                            w.rank,
+                            w.username,
+                            w.prizeTitle || drawResult.prizeTitle,
+                            w.certificateCode,
+                            w.winningComment,
+                            w.profileUrl || "",
+                            w.directCommentUrl || "",
+                          ])
+                        )
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Report CSV
                     </Button>
                     <Link
                       href={`/winners/${drawResult.id}`}
