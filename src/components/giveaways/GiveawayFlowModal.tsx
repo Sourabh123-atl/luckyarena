@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge, Button, Input, Select, Textarea, ToggleSwitch } from "@/components/ui/primitives";
+import { PrizeWheel, buildWheelDisplaySlices } from "@/components/tools/PrizeWheel";
 import { WinnerCheckActions } from "./WinnerCheckActions";
 import { triggerCsvDownload } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
@@ -373,11 +374,29 @@ export function GiveawayFlowModal({
         return;
       }
 
+      const drawnName = data.draw?.winners?.[0]?.username;
+      const wheelPool = buildWheelDisplaySlices(
+        filteredComments.map((c) => c.username),
+        40
+      );
+      let targetIdx = drawnName
+        ? wheelPool.findIndex((u) => u.toLowerCase() === drawnName.toLowerCase())
+        : 0;
+      if (targetIdx < 0) targetIdx = 0;
+      const sliceDeg = 360 / Math.max(1, wheelPool.length);
+      const centerAngle = targetIdx * sliceDeg + sliceDeg / 2;
+
       setDrawResult(data.draw);
       setCountdownLeft(durationSec);
       setRevealedCount(pickOneByOne ? 1 : data.draw.winners.length);
-      setWheelRotation((prev) => prev + 1440 + Math.floor(Math.random() * 360));
       setStage("revealing");
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setWheelRotation(
+            (prev) => prev - (prev % 360) + 360 * 5 + (360 - centerAngle)
+          );
+        });
+      });
     } finally {
       setSubmitting(false);
     }
@@ -427,7 +446,11 @@ export function GiveawayFlowModal({
   }, [stage, drawResult, filteredComments, accentColor, onDrawCompleted]);
 
   const wheelSlices = React.useMemo(
-    () => filteredComments.slice(0, 8),
+    () =>
+      buildWheelDisplaySlices(
+        filteredComments.map((c) => c.username),
+        40
+      ),
     [filteredComments]
   );
 
@@ -1122,30 +1145,14 @@ export function GiveawayFlowModal({
                   )}
 
                   {animationMode === "wheel" && (
-                    <div className="relative flex flex-col items-center">
-                      <div className="mb-2 h-0 w-0 border-x-8 border-t-12 border-x-transparent border-t-[#F5F5FF]" />
-                      <div
-                        className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border-4 border-[#302D55] shadow-2xl transition-transform ease-out"
-                        style={{
-                          transform: `rotate(${wheelRotation}deg)`,
-                          transitionDuration: `${durationSec}s`,
-                          background: `conic-gradient(${wheelSlices
-                            .map(
-                              (_, i) =>
-                                `${
-                                  i % 2 === 0 ? accentColor : "#1D1B3B"
-                                } ${(i / Math.max(1, wheelSlices.length)) * 100}% ${
-                                  ((i + 1) / Math.max(1, wheelSlices.length)) * 100
-                                }%`
-                            )
-                            .join(", ")})`,
-                        }}
-                      >
-                        <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F5F5FF] bg-[#100F26] font-display text-sm font-bold text-[#F5F5FF]">
-                          {countdownLeft}s
-                        </div>
-                      </div>
-                    </div>
+                    <PrizeWheel
+                      items={wheelSlices}
+                      rotation={wheelRotation}
+                      transitionDurationSec={durationSec}
+                      spinning
+                      size="md"
+                      centerLabel={`${countdownLeft}s`}
+                    />
                   )}
 
                   <p className="mt-5 text-xs text-[#A5A4C4]">
