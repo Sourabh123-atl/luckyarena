@@ -182,13 +182,13 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
 
       <main id="main-content" tabIndex={-1} className="flex-1">
         {/* 1. HERO BANNER SECTION */}
-        <section className="relative overflow-hidden border-b border-[#302D55] bg-[#100F26] pt-8 pb-12 sm:pt-12 sm:pb-16 lg:py-16">
+        <section className="relative overflow-hidden border-b border-[#302D55] bg-[#100F26] pt-6 pb-10 sm:pt-12 sm:pb-16 lg:py-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(139,92,246,0.16),transparent_55%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(34,211,238,0.16),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(139,92,246,0.2),transparent_55%),radial-gradient(ellipse_at_center,rgba(236,72,153,0.08),transparent_60%)]"
           />
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="overflow-hidden rounded-3xl border border-[#302D55] bg-[#171632] p-5 sm:p-8 lg:p-10">
+            <div className="overflow-hidden rounded-3xl border border-[#8B5CF6]/35 bg-[#171632]/90 p-5 shadow-[0_24px_60px_-20px_rgba(139,92,246,0.35)] backdrop-blur-md sm:p-8 lg:p-10">
               <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
                 {/* Left Column: Text & CTAs */}
                 <motion.div
@@ -198,14 +198,14 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   className="min-w-0 lg:col-span-6"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#A78BFA] uppercase">
-                      <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#22D3EE] uppercase">
+                      <Crown className="h-3.5 w-3.5 text-[#EC4899]" aria-hidden="true" />
                       Esports &amp; Creator Giveaways
                     </span>
                     {(user?.role === "admin" || user?.role === "organizer") && (
                       <Link
                         href="/admin#assets"
-                        className="inline-flex items-center gap-1 rounded-full border border-[#302D55] bg-[#100F26] px-2.5 py-0.5 text-[11px] font-medium text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#302D55] bg-[#100F26] px-2.5 py-0.5 text-[11px] font-medium text-[#A5A4C4] hover:border-[#22D3EE] hover:text-[#F5F5FF]"
                       >
                         <ImageIcon className="h-3 w-3" aria-hidden="true" />
                         Edit Hero
@@ -217,7 +217,9 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     {siteAssets.heroHeadline.includes("YOUR ARENA.") ? (
                       <>
                         YOUR LUCK.{" "}
-                        <span className="text-[#A78BFA]">YOUR ARENA.</span>{" "}
+                        <span className="bg-gradient-to-r from-[#8B5CF6] via-[#22D3EE] to-[#EC4899] bg-clip-text text-transparent">
+                          YOUR ARENA.
+                        </span>{" "}
                         YOUR MOMENT.
                       </>
                     ) : (
@@ -232,7 +234,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <Link
                       href="/tournaments"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:bg-[#5558E6]"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] px-6 text-sm font-semibold text-[#F8FAFC] shadow-[0_10px_28px_-8px_rgba(236,72,153,0.55)] transition-all hover:brightness-110"
                     >
                       <Trophy className="h-4 w-4" aria-hidden="true" />
                       Explore Tournaments
@@ -240,22 +242,41 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     </Link>
                     <Link
                       href="/giveaways/youtube"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#302D55] bg-[#1D1B3B] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:border-[#6366F1] hover:bg-[#26234A]"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#22D3EE]/45 bg-[#1D1B3B] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:border-[#22D3EE] hover:bg-[#26234A]"
                     >
-                      <Sparkles className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />
+                      <Sparkles className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
                       Start a Giveaway
                     </Link>
                   </div>
 
+                  {/* Mobile App-Style Quick Action Chips */}
+                  <div className="mt-5 flex gap-2 overflow-x-auto pb-1 no-scrollbar lg:hidden">
+                    {[
+                      { label: "YouTube Picker", href: "/giveaways/youtube" },
+                      { label: "Instagram Picker", href: "/giveaways/instagram" },
+                      { label: "Lucky Wheel", href: "/tools/wheel" },
+                      { label: "CoC Hub", href: "/coc" },
+                      { label: "Leaderboard", href: "/leaderboard" },
+                    ].map((q) => (
+                      <Link
+                        key={q.href}
+                        href={q.href}
+                        className="shrink-0 rounded-full border border-[#302D55] bg-[#100F26] px-3.5 py-1.5 text-xs font-semibold text-[#F5F5FF] hover:border-[#22D3EE]"
+                      >
+                        {q.label}
+                      </Link>
+                    ))}
+                  </div>
+
                   {/* Quick Trust Pills */}
-                  <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#A5A4C4]">
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#A5A4C4]">
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#A78BFA]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#22D3EE]" />
                       Server-Side Cryptographic RNG
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#A78BFA]" />
-                      Free-to-Enter Tournaments
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#22C55E]" />
+                      Installable Mobile &amp; Desktop App
                     </span>
                   </div>
                 </motion.div>

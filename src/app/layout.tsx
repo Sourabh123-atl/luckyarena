@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/components/auth/auth-context";
+import { PwaProvider } from "@/components/pwa/PwaInstallControl";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -24,6 +26,26 @@ export const metadata: Metadata = {
   },
   description:
     "Discover giveaways, compete in Clash of Clans, Brawl Stars, Hay Day, Clash Royale & multi-game tournaments, and join gaming communities.",
+  applicationName: "LuckyArena",
+  appleWebApp: {
+    capable: true,
+    title: "LuckyArena",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#090B16",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -42,15 +64,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-[#100F26] text-[#F5F5FF] selection:bg-[#6366F1]/35 selection:text-[#F5F5FF]">
+      <body className="min-h-full flex flex-col bg-[#090B16] pb-16 text-[#F8FAFC] selection:bg-[#8B5CF6]/35 selection:text-[#F8FAFC] lg:pb-0">
         <a
           href="#main-content"
-          className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#6366F1] px-4 py-2 text-sm font-semibold text-[#F5F5FF]"
+          className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#8B5CF6] px-4 py-2 text-sm font-semibold text-[#F8FAFC]"
         >
           Skip to main content
         </a>
         <AuthProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <PwaProvider>
+              {children}
+              <MobileBottomNav />
+            </PwaProvider>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

@@ -19,15 +19,18 @@ export function BrandLogo({
         className
       )}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#8B5CF6]/50 bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-[#F5F5FF] shadow-[0_6px_18px_-4px_rgba(99,102,241,0.7)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#22D3EE]/45 bg-gradient-to-br from-[#8B5CF6] via-[#6366F1] to-[#22D3EE] text-[#F8FAFC] shadow-[0_6px_20px_-4px_rgba(34,211,238,0.55)]">
         <Crown className="h-4.5 w-4.5" aria-hidden="true" />
       </span>
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className="font-display text-lg font-bold tracking-tight text-[#F5F5FF]">
-            Lucky<span className="text-[#A78BFA]">Arena</span>
+          <span className="font-display text-lg font-bold tracking-tight text-[#F8FAFC]">
+            Lucky
+            <span className="bg-gradient-to-r from-[#8B5CF6] via-[#22D3EE] to-[#EC4899] bg-clip-text text-transparent">
+              Arena
+            </span>
           </span>
-          <span className="mt-0.5 hidden text-[9px] font-medium tracking-[0.2em] text-[#A5A4C4] uppercase 2xl:block">
+          <span className="mt-0.5 hidden text-[9px] font-medium tracking-[0.2em] text-[#A5AEC8] uppercase 2xl:block">
             Giveaways · Esports
           </span>
         </span>

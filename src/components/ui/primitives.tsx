@@ -21,13 +21,13 @@ export function Button({
     gold:
       "bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-semibold shadow-sm",
     secondary:
-      "bg-[#1F1E33] text-[#F8F7FF] border border-[#28283E] hover:border-[#A855F7]/70 hover:bg-[#272640] font-medium",
+      "bg-[#1D2340] text-[#F8FAFC] border border-[#242C4A] hover:border-[#22D3EE]/60 hover:bg-[#242C4A] font-medium",
     outline:
-      "border border-[#28283E] bg-[#11111B] text-[#F8F7FF] hover:border-[#A855F7]/70 hover:bg-[#1F1E33]",
+      "border border-[#242C4A] bg-[#101426] text-[#F8FAFC] hover:border-[#8B5CF6]/70 hover:bg-[#1D2340]",
     ghost:
-      "bg-transparent text-[#A6A4BE] hover:bg-[#1F1E33] hover:text-[#F8F7FF]",
+      "bg-transparent text-[#A5AEC8] hover:bg-[#1D2340] hover:text-[#F8FAFC]",
     danger:
-      "border border-red-500/40 bg-red-950/35 text-red-200 hover:bg-red-900/50",
+      "border border-[#EF4444]/40 bg-red-950/35 text-red-200 hover:bg-red-900/50",
   };
   const sizes = {
     sm: "min-h-9 px-3.5 py-1.5 text-xs rounded-lg",

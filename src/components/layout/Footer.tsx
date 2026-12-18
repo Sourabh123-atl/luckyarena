@@ -3,7 +3,7 @@ import { BrandLogo } from "./BrandLogo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-[#302D55] bg-[#100F26] pt-14 pb-10">
+    <footer className="border-t border-[#242C4A] bg-[#090B16] pt-14 pb-24 lg:pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>

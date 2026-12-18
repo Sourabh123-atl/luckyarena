@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/brand-icons";
 import { BrandLogo } from "./BrandLogo";
 import { ThemeToggle } from "./ThemeToggle";
+import { InstallAppButton } from "@/components/pwa/PwaInstallControl";
 import { useAuth } from "@/components/auth/auth-context";
 import { cn } from "@/lib/utils";
 
@@ -374,6 +375,7 @@ export function AppShell({
 
             <div className="flex flex-wrap items-center gap-2">
               {actions}
+              <InstallAppButton />
               <ThemeToggle />
             </div>
           </div>
