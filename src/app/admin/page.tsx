@@ -51,6 +51,7 @@ interface ApiConnectionsStatus {
   metaInstagramConfigured: boolean;
   instagramLoginConfigured: boolean;
   facebookPageTokenConfigured: boolean;
+  discordBotConfigured?: boolean;
   emailOtpConfigured: boolean;
   supabaseConfigured: boolean;
   clashOfClansConfigured: boolean;
@@ -71,7 +72,7 @@ export default function AdminDashboardPage() {
   const [apiConnections, setApiConnections] =
     React.useState<ApiConnectionsStatus | null>(null);
   const [giveawayTab, setGiveawayTab] = React.useState<
-    "all" | "instagram" | "youtube"
+    "all" | "instagram" | "youtube" | "discord"
   >("all");
   const [auditLogs, setAuditLogs] = React.useState<AuditLogEntry[]>([]);
 
@@ -308,6 +309,11 @@ export default function AdminDashboardPage() {
                     hint: "Env: META_PAGE_ACCESS_TOKEN",
                   },
                   {
+                    label: "Discord Bot API",
+                    ok: Boolean(apiConnections.discordBotConfigured),
+                    hint: "Env: DISCORD_BOT_TOKEN",
+                  },
+                  {
                     label: "Email OTP (Resend)",
                     ok: apiConnections.emailOtpConfigured,
                     hint: "Env: RESEND_API_KEY",
@@ -426,7 +432,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {(["all", "instagram", "youtube"] as const).map((tab) => (
+              {(["all", "instagram", "youtube", "discord"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"

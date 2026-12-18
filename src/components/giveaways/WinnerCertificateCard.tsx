@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  DiscordIcon,
   FacebookIcon,
   InstagramIcon,
   TikTokIcon,
@@ -86,6 +87,7 @@ function PlatformIcon({ platform }: { platform: GiveawayDrawLog["platform"] }) {
   if (platform === "instagram") return <InstagramIcon className="h-4 w-4 text-pink-400" />;
   if (platform === "tiktok") return <TikTokIcon className="h-4 w-4 text-cyan-300" />;
   if (platform === "facebook") return <FacebookIcon className="h-4 w-4 text-blue-400" />;
+  if (platform === "discord") return <DiscordIcon className="h-4 w-4 text-indigo-400" />;
   return <Sparkles className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />;
 }
 

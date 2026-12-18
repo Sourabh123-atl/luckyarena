@@ -13,6 +13,7 @@ const PLATFORM_FILTERS: Array<{ id: "all" | GiveawayPlatform; label: string }> =
   { id: "all", label: "All Platforms" },
   { id: "youtube", label: "YouTube" },
   { id: "instagram", label: "Instagram" },
+  { id: "discord", label: "Discord" },
   { id: "tiktok", label: "TikTok" },
   { id: "facebook", label: "Facebook" },
   { id: "manual", label: "Manual" },

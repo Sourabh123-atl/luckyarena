@@ -22,6 +22,7 @@ export async function GET() {
         process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET
       ),
       facebookPageTokenConfigured: Boolean(process.env.META_PAGE_ACCESS_TOKEN),
+      discordBotConfigured: Boolean(process.env.DISCORD_BOT_TOKEN),
       emailOtpConfigured: Boolean(process.env.RESEND_API_KEY),
       supabaseConfigured: status.supabase,
       clashOfClansConfigured: status.clashOfClans,

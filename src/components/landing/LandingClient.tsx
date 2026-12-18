@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  DiscordIcon,
   FacebookIcon,
   InstagramIcon,
   TikTokIcon,
@@ -97,6 +98,16 @@ const PICKER_PLATFORMS = [
     accent: "from-blue-500/20 to-[#1D1B3B] border-blue-500/35 hover:border-blue-400/70",
     iconWrap: "bg-blue-500/15 text-blue-400 border-blue-500/35",
     icon: <FacebookIcon className="h-5 w-5" />,
+  },
+  {
+    id: "discord",
+    title: "Discord Giveaway Hub",
+    description: "Run Guess the Number, chat/reaction draws & all arena mini-games.",
+    href: "/giveaways/discord",
+    badge: "Guess + Games",
+    accent: "from-indigo-500/25 via-[#8B5CF6]/20 to-[#22D3EE]/15 border-indigo-400/45 hover:border-[#22D3EE]",
+    iconWrap: "bg-indigo-500/20 text-indigo-300 border-indigo-400/40",
+    icon: <DiscordIcon className="h-5 w-5" />,
   },
   {
     id: "manual",
@@ -254,6 +265,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     {[
                       { label: "YouTube Picker", href: "/giveaways/youtube" },
                       { label: "Instagram Picker", href: "/giveaways/instagram" },
+                      { label: "Discord Guess", href: "/giveaways/discord" },
                       { label: "Lucky Wheel", href: "/tools/wheel" },
                       { label: "CoC Hub", href: "/coc" },
                       { label: "Leaderboard", href: "/leaderboard" },

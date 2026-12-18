@@ -235,7 +235,7 @@ h1, h2, h3, .font-display {
   white-space: nowrap !important;
 }
 
-/* LuckyArena modern gaming surface & soft violet-indigo glow */
+/* LuckyArena vibrant Neon Esports surface & Violet/Cyan/Pink glow */
 .arena-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -244,17 +244,17 @@ h1, h2, h3, .font-display {
 
 .arena-card-hover:hover {
   background-color: var(--bg-card-hover);
-  border-color: rgba(139, 92, 246, 0.55);
-  box-shadow: 0 14px 36px -14px rgba(99, 102, 241, 0.35);
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 14px 36px -14px rgba(139, 92, 246, 0.45), 0 0 22px -10px rgba(236, 72, 153, 0.35);
 }
 
 .arena-divider {
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.6), rgba(34, 211, 238, 0.55), rgba(236, 72, 153, 0.45), transparent);
 }
 
 .arena-glow-ring {
-  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.35), 0 18px 42px -16px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.45), 0 18px 44px -16px rgba(34, 211, 238, 0.4), 0 8px 28px -14px rgba(236, 72, 153, 0.35);
 }
 
 /* Responsive horizontal scroll strip without visible clutter */

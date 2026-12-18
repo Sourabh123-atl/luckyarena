@@ -4,6 +4,7 @@ import type {
   FraudReviewCase,
   FraudReviewEvidence,
   FraudRiskScoreRecord,
+  GiveawayPlatform,
   GiveawayRuleConfig,
   ParticipantVerification,
   PlatformStore,
@@ -14,7 +15,7 @@ export interface EntryRiskInput {
   giveawayId: string;
   userId?: string;
   sessionId?: string;
-  platform: "youtube" | "instagram" | "tiktok" | "facebook" | "manual";
+  platform: GiveawayPlatform;
   platformAccountId?: string;
   externalCommentId?: string;
   handleNormalized: string;

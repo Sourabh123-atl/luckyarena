@@ -27,6 +27,10 @@ import {
   extractInstagramShortcode,
   extractYouTubeVideoId,
 } from "../src/lib/utils";
+import {
+  extractNumberFromText,
+  rankDiscordGuesses,
+} from "../src/lib/discord-guess";
 import type { GiveawayRuleConfig, PlatformStore } from "../src/lib/types";
 
 const STANDARD_RULES: GiveawayRuleConfig = {
@@ -711,5 +715,45 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     );
     assert.ok(csv.includes('"@QualifiedUser","Hi, ""win"" now"'));
     assert.ok(csv.includes(`"'=CMD|'/C calc'!A0"`));
+  });
+
+  it("19. Discord Guess the Number: extracts numbers accurately and ranks exact vs closest guesses with deduplication", () => {
+    assert.equal(extractNumberFromText("My guess is #427!"), 427);
+    assert.equal(extractNumberFromText("73"), 73);
+    assert.equal(extractNumberFromText("no digits here"), null);
+
+    const entries = [
+      { username: "@Alpha", commentText: "420", commentedAt: "2026-12-18T10:00:00.000Z" },
+      { username: "@Alpha", commentText: "450", commentedAt: "2026-12-18T10:01:00.000Z" },
+      { username: "@Bravo", commentText: "My pick 448 gg", commentedAt: "2026-12-18T10:02:00.000Z" },
+      { username: "@Charlie", commentText: "I guess 450", commentedAt: "2026-12-18T10:03:00.000Z" },
+      { username: "@OutRange", commentText: "9999", commentedAt: "2026-12-18T10:04:00.000Z" },
+    ];
+
+    const exact = rankDiscordGuesses({
+      entries,
+      targetNumber: 450,
+      min: 1,
+      max: 1000,
+      deduplicateUsers: true,
+      rule: "exact_only",
+    });
+    assert.equal(exact.validGuesses.length, 3);
+    assert.equal(exact.rankedPool.length, 1);
+    assert.equal(exact.rankedPool[0].username, "@Charlie");
+    assert.equal(exact.rankedPool[0].distance, 0);
+
+    const closest = rankDiscordGuesses({
+      entries,
+      targetNumber: 449,
+      min: 1,
+      max: 1000,
+      deduplicateUsers: true,
+      rule: "closest_wins",
+    });
+    assert.equal(closest.rankedPool[0].username, "@Bravo");
+    assert.equal(closest.rankedPool[0].distance, 1);
+    assert.equal(closest.rankedPool[1].username, "@Charlie");
+    assert.equal(closest.rankedPool[1].distance, 1);
   });
 });

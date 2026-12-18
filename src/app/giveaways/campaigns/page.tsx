@@ -282,7 +282,8 @@ export default function VerifiedGiveawayCampaignsPage() {
                   <option value="youtube">YouTube</option>
                   <option value="instagram">Instagram</option>
                   <option value="facebook">Facebook</option>
-                  <option value="manual">Manual / Discord</option>
+                  <option value="discord">Discord</option>
+                  <option value="manual">Manual</option>
                 </Select>
               </div>
               <div>

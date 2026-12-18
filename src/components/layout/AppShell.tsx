@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  DiscordIcon,
   FacebookIcon,
   InstagramIcon,
   TikTokIcon,
@@ -87,6 +88,11 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/giveaways/facebook",
         label: "Facebook Picker",
         icon: <FacebookIcon className="h-4 w-4" />,
+      },
+      {
+        href: "/giveaways/discord",
+        label: "Discord Giveaway",
+        icon: <DiscordIcon className="h-4 w-4" />,
       },
       {
         href: "/giveaways/manual",

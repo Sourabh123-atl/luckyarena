@@ -286,6 +286,7 @@ export type GiveawayPlatform =
   | "instagram"
   | "tiktok"
   | "facebook"
+  | "discord"
   | "manual";
 
 export interface GiveawayComment {

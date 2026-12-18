@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  DiscordIcon,
   FacebookIcon,
   InstagramIcon,
   TikTokIcon,
@@ -114,6 +115,13 @@ export function Navbar() {
                 >
                   <FacebookIcon className="h-4 w-4 text-blue-400" />
                   <span>Facebook Comment Picker</span>
+                </Link>
+                <Link
+                  href="/giveaways/discord"
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#F5F5FF] hover:bg-[#26234A]"
+                >
+                  <DiscordIcon className="h-4 w-4 text-indigo-400" />
+                  <span>Discord Giveaway &amp; Guess</span>
                 </Link>
                 <Link
                   href="/giveaways/manual"
@@ -379,6 +387,13 @@ export function Navbar() {
                 >
                   <FacebookIcon className="h-4 w-4 text-blue-400" />
                   Facebook Picker
+                </Link>
+                <Link
+                  href="/giveaways/discord"
+                  className="flex items-center gap-2.5 rounded-xl bg-[#1D1B3B] px-3.5 py-2.5 text-sm text-[#F5F5FF]"
+                >
+                  <DiscordIcon className="h-4 w-4 text-indigo-400" />
+                  Discord Giveaway &amp; Games
                 </Link>
                 <Link
                   href="/giveaways/manual"
