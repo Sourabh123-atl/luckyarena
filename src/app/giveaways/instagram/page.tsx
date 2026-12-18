@@ -84,6 +84,7 @@ export default function InstagramGiveawayPage() {
   const [showPasteBox, setShowPasteBox] = React.useState(false);
   const [pasteInput, setPasteInput] = React.useState("");
   const [showTokenBox, setShowTokenBox] = React.useState(false);
+  const [connectingToken, setConnectingToken] = React.useState(false);
   const [manualAccessToken, setManualAccessToken] = React.useState("");
   const [graphHost, setGraphHost] = React.useState<"facebook" | "instagram">(
     "facebook"
@@ -377,6 +378,43 @@ export default function InstagramGiveawayPage() {
     setIgUsername(null);
     setMediaList([]);
     toast({ title: "Instagram disconnected", type: "info" });
+  };
+
+  const handleConnectWithToken = async () => {
+    const token = manualAccessToken.trim();
+    if (!token) return;
+    setConnectingToken(true);
+    try {
+      const res = await fetch("/api/giveaways/instagram/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: token }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.connected) {
+        toast({
+          title: "Token verification failed",
+          description: data.error || "Invalid Instagram/Meta Graph API token.",
+          type: "error",
+        });
+        return;
+      }
+      setIgConnected(true);
+      if (data.graphHost === "instagram" || data.graphHost === "facebook") {
+        setGraphHost(data.graphHost);
+      }
+      if (data.igUsername) setIgUsername(data.igUsername);
+      setMediaList(data.media || []);
+      setShowTokenBox(false);
+      setApiNotice(null);
+      toast({
+        title: `Connected ${data.igUsername || "Instagram Professional"}`,
+        description: `Loaded ${(data.media || []).length} recent posts/reels from your account.`,
+        type: "success",
+      });
+    } finally {
+      setConnectingToken(false);
+    }
   };
 
   const handleApplyPaste = () => {
@@ -804,14 +842,27 @@ export default function InstagramGiveawayPage() {
                   />
                   <Button
                     size="sm"
+                    variant="primary"
+                    onClick={handleConnectWithToken}
+                    disabled={connectingToken || fetching || !manualAccessToken.trim()}
+                    className="shrink-0"
+                  >
+                    {connectingToken ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    Connect Account
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => handleFetchByLink()}
-                    disabled={fetching || !manualAccessToken.trim() || !parsedShortcode}
+                    disabled={fetching || connectingToken || !manualAccessToken.trim() || !parsedShortcode}
                     className="shrink-0"
                   >
                     {fetching ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : null}
-                    Fetch with Token
+                    Fetch Post
                   </Button>
                 </div>
                 <p className="text-[11px] text-[#A5A4C4]">

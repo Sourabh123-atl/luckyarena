@@ -17,15 +17,15 @@ export function Button({
 }: ButtonProps) {
   const variants = {
     primary:
-      "bg-[#6366F1] text-[#F5F5FF] hover:bg-[#5558E6] active:scale-[0.99] font-semibold shadow-sm",
+      "bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-semibold shadow-[0_8px_24px_-8px_rgba(236,72,153,0.45)]",
     gold:
-      "bg-[#6366F1] text-[#F5F5FF] hover:bg-[#5558E6] active:scale-[0.99] font-semibold shadow-sm",
+      "bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-semibold shadow-sm",
     secondary:
-      "bg-[#26234A] text-[#F5F5FF] border border-[#302D55] hover:border-[#6366F1]/70 hover:bg-[#2F2B5A] font-medium",
+      "bg-[#1F1E33] text-[#F8F7FF] border border-[#28283E] hover:border-[#A855F7]/70 hover:bg-[#272640] font-medium",
     outline:
-      "border border-[#302D55] bg-[#171632] text-[#F5F5FF] hover:border-[#6366F1]/70 hover:bg-[#26234A]",
+      "border border-[#28283E] bg-[#11111B] text-[#F8F7FF] hover:border-[#A855F7]/70 hover:bg-[#1F1E33]",
     ghost:
-      "bg-transparent text-[#A5A4C4] hover:bg-[#26234A] hover:text-[#F5F5FF]",
+      "bg-transparent text-[#A6A4BE] hover:bg-[#1F1E33] hover:text-[#F8F7FF]",
     danger:
       "border border-red-500/40 bg-red-950/35 text-red-200 hover:bg-red-900/50",
   };
@@ -175,8 +175,8 @@ export function ToggleSwitch({
         className={cn(
           "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200",
           checked
-            ? "border-[#6366F1] bg-[#6366F1]"
-            : "border-[#302D55] bg-[#1D1B3B]"
+            ? "border-[#EC4899]/60 bg-gradient-to-r from-[#8B5CF6] to-[#EC4899]"
+            : "border-[#28283E] bg-[#161624]"
         )}
       >
         <span
