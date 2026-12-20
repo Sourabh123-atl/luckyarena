@@ -39,6 +39,7 @@ import type {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const giveawayId = searchParams.get("giveawayId");
+  const includePublicList = searchParams.get("includePublicList") === "1";
   const session = await getSessionFromCookies();
   const store = await readStore();
 
@@ -46,6 +47,8 @@ export async function GET(request: Request) {
   const entries = (store.giveawayEntries || []).filter((e) =>
     giveawayId ? e.giveawayId === giveawayId : true
   );
+
+  const eligibleEntries = entries.filter((e) => e.status === "eligible");
 
   const userEntries = session?.userId
     ? entries.filter((e) => e.userId === session.userId)
@@ -63,7 +66,18 @@ export async function GET(request: Request) {
     campaigns,
     defaultRules: store.defaultGiveawayRules || DEFAULT_GIVEAWAY_RULES,
     totalEntriesCount: entries.length,
-    eligibleEntriesCount: entries.filter((e) => e.status === "eligible").length,
+    eligibleEntriesCount: eligibleEntries.length,
+    ...(includePublicList
+      ? {
+          publicEligibleEntries: eligibleEntries.slice(0, 500).map((e) => ({
+            id: e.id,
+            handleNormalized: e.handleNormalized,
+            platform: e.platform,
+            commentText: e.commentText,
+            createdAt: e.createdAt,
+          })),
+        }
+      : {}),
     userEntries,
     userCases,
   });
