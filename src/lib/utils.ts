@@ -58,11 +58,21 @@ export function extractInstagramShortcode(input: string): string | null {
     if (host === "instagram.com" || host === "instagr.am") {
       const parts = url.pathname.split("/").filter(Boolean);
       const markerIdx = parts.findIndex((seg) =>
-        ["p", "reel", "reels", "tv"].includes(seg)
+        ["p", "reel", "reels", "tv", "share"].includes(seg)
       );
-      if (markerIdx !== -1 && parts[markerIdx + 1]) {
-        const code = parts[markerIdx + 1];
-        return /^[a-zA-Z0-9_-]{5,32}$/.test(code) ? code : null;
+      if (markerIdx !== -1) {
+        // Handle `/share/p/CODE`, `/share/reel/CODE`, or `/share/CODE`
+        const nextSeg = parts[markerIdx + 1];
+        const candidate =
+          parts[markerIdx] === "share" &&
+          nextSeg &&
+          ["p", "reel", "reels", "tv"].includes(nextSeg) &&
+          parts[markerIdx + 2]
+            ? parts[markerIdx + 2]
+            : nextSeg;
+        if (candidate) {
+          return /^[a-zA-Z0-9_-]{5,32}$/.test(candidate) ? candidate : null;
+        }
       }
     }
   } catch {

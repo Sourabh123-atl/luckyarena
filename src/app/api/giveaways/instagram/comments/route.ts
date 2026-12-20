@@ -146,12 +146,29 @@ export async function POST(request: Request) {
     const includeReplies = Boolean(body?.includeReplies);
     const initialAfter = body?.after ? String(body.after) : undefined;
 
-    const shortcode = rawUrl ? extractInstagramShortcode(rawUrl) : null;
+    let shortcode = rawUrl ? extractInstagramShortcode(rawUrl) : null;
+    // Unwrap Instagram `/share/...` links via HTTP Location redirect header when available
+    if (rawUrl && rawUrl.includes("/share/")) {
+      try {
+        const redirectRes = await fetch(rawUrl, {
+          method: "HEAD",
+          redirect: "manual",
+          signal: AbortSignal.timeout(3000),
+        });
+        const location = redirectRes.headers.get("location");
+        if (location) {
+          const resolved = extractInstagramShortcode(location);
+          if (resolved) shortcode = resolved;
+        }
+      } catch {
+        // Keep parsed `/share/` code if direct redirect check times out or blocks
+      }
+    }
     if (rawUrl && !shortcode && !directMediaId) {
       return NextResponse.json(
         {
           error:
-            "Please enter a valid Instagram Post or Reel URL (e.g. https://www.instagram.com/p/... or /reel/...).",
+            "Please enter a valid Instagram Post, Reel, or Share URL (e.g. https://www.instagram.com/p/..., /reel/..., or /share/...).",
         },
         { status: 400 }
       );

@@ -575,6 +575,14 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
       "Df9ehC5y1Bg"
     );
     assert.equal(
+      extractInstagramShortcode("https://www.instagram.com/share/HyEnfUcfP"),
+      "HyEnfUcfP"
+    );
+    assert.equal(
+      extractInstagramShortcode("https://www.instagram.com/share/reel/C8AbCdEf123/"),
+      "C8AbCdEf123"
+    );
+    assert.equal(
       extractFacebookPostId("https://www.facebook.com/luckyarena/posts/1234567890"),
       "1234567890"
     );
