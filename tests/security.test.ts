@@ -31,6 +31,7 @@ import {
   extractNumberFromText,
   rankDiscordGuesses,
 } from "../src/lib/discord-guess";
+import { parseInstagramBulkImport } from "../src/lib/instagram-import";
 import type { GiveawayRuleConfig, PlatformStore } from "../src/lib/types";
 
 const STANDARD_RULES: GiveawayRuleConfig = {
@@ -755,5 +756,42 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(closest.rankedPool[0].distance, 1);
     assert.equal(closest.rankedPool[1].username, "@Charlie");
     assert.equal(closest.rankedPool[1].distance, 1);
+  });
+
+  it("20. Instagram public import parser handles CSV headers, @handle rows, and raw Instagram web copy-paste blocks", () => {
+    const csvSample = [
+      "Username,Comment",
+      '"@creator_one","Win please, @friend1!"',
+      "gamer_two,Count me in",
+    ].join("\n");
+    const parsedCsv = parseInstagramBulkImport(
+      csvSample,
+      "https://www.instagram.com/p/TestPost123/"
+    );
+    assert.equal(parsedCsv.length, 2);
+    assert.equal(parsedCsv[0].username, "@creator_one");
+    assert.equal(parsedCsv[0].commentText, "Win please, @friend1!");
+    assert.equal(
+      parsedCsv[0].directCommentUrl,
+      "https://www.instagram.com/p/TestPost123/"
+    );
+
+    const webCopySample = [
+      "alpha_player",
+      "2h",
+      "Joining this giveaway @mate!",
+      "3 likes",
+      "Reply",
+      "@beta_pro",
+      "45m",
+      "Count me in",
+      "Reply",
+    ].join("\n");
+    const parsedWeb = parseInstagramBulkImport(webCopySample);
+    assert.equal(parsedWeb.length, 2);
+    assert.equal(parsedWeb[0].username, "@alpha_player");
+    assert.equal(parsedWeb[0].commentText, "Joining this giveaway @mate!");
+    assert.equal(parsedWeb[1].username, "@beta_pro");
+    assert.equal(parsedWeb[1].commentText, "Count me in");
   });
 });

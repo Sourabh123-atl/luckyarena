@@ -12,6 +12,7 @@ import {
   Search,
   Sparkles,
   Trophy,
+  Upload,
   Users,
   XCircle,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateC
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
 import { triggerCsvDownload } from "@/lib/csv";
+import { parseInstagramBulkImport } from "@/lib/instagram-import";
 import { useToast } from "@/components/ui/toast";
 import { extractInstagramShortcode, formatShortDate } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -418,43 +420,55 @@ export default function InstagramGiveawayPage() {
   };
 
   const handleApplyPaste = () => {
-    const rows = pasteInput
-      .split(/\r?\n/)
-      .map((r) => r.trim())
-      .filter(Boolean);
-    if (rows.length === 0) return;
-
-    const imported: GiveawayComment[] = rows.map((line, i) => {
-      let handle = "";
-      let comment = "";
-      if (line.includes(",")) {
-        const [u, ...rest] = line.split(",");
-        handle = (u || "").trim();
-        comment = rest.join(",").trim();
-      } else {
-        const parts = line.split(/\s+/);
-        handle = (parts[0] || "").trim();
-        comment = parts.slice(1).join(" ").trim();
-      }
-      const cleanHandle = (handle || `ig_user_${i + 1}`).replace(/^@+/, "");
-      return {
-        id: `ig-csv-${i}-${Date.now()}`,
-        username: `@${cleanHandle}`,
-        profileUrl: `https://www.instagram.com/${encodeURIComponent(cleanHandle)}/`,
-        commentText: comment || "Giveaway entry",
-        commentedAt: new Date().toISOString(),
-      };
-    });
+    const imported = parseInstagramBulkImport(pasteInput, postUrl);
+    if (imported.length === 0) {
+      toast({
+        title: "No entries detected",
+        description: "Paste `@username, comment` lines or copy-pasted Instagram comments, or upload a CSV/TXT file.",
+        type: "error",
+      });
+      return;
+    }
     setComments(imported);
     setDataSource("csv_import");
     setShowPasteBox(false);
     setDrawResult(null);
     setApiNotice(null);
     toast({
-      title: "CSV entries imported",
-      description: `Loaded ${imported.length} participants.`,
+      title: "Entries imported",
+      description: `Loaded ${imported.length} participants ready for unbiased draw.`,
       type: "success",
     });
+  };
+
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      setPasteInput(content);
+      const imported = parseInstagramBulkImport(content, postUrl);
+      if (imported.length === 0) {
+        toast({
+          title: "File had no recognizable rows",
+          description: "Upload a .csv or .txt file containing @usernames and comments.",
+          type: "error",
+        });
+        return;
+      }
+      setComments(imported);
+      setDataSource("csv_import");
+      setShowPasteBox(false);
+      setDrawResult(null);
+      setApiNotice(null);
+      toast({
+        title: `Imported ${file.name}`,
+        description: `Loaded ${imported.length} participants.`,
+        type: "success",
+      });
+    } finally {
+      e.target.value = "";
+    }
   };
 
   const handleDraw = async () => {
@@ -676,9 +690,8 @@ export default function InstagramGiveawayPage() {
                     {fetching
                       ? "Fetching Instagram comments via Meta Graph API..."
                       : fetchingAll
-                      ? `Loading all comment pages (${pagesLoaded})...`
-                      : `Imported ${comments.length.toLocaleString()}${
-                          totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
+                        ? `Loading all comment pages (${pagesLoaded})...`
+                        : `Imported ${comments.length.toLocaleString()}${totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
                         } comments (${pagesLoaded} page${pagesLoaded === 1 ? "" : "s"})`}
                   </span>
                   <span className="tabular-nums text-[#A78BFA]">
@@ -687,16 +700,15 @@ export default function InstagramGiveawayPage() {
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171632]">
                   <div
-                    className={`h-full rounded-full bg-[#8B5CF6] transition-all duration-300 ${
-                      fetching || fetchingAll ? "animate-pulse" : ""
-                    }`}
+                    className={`h-full rounded-full bg-[#8B5CF6] transition-all duration-300 ${fetching || fetchingAll ? "animate-pulse" : ""
+                      }`}
                     style={{
                       width:
                         fetching
                           ? "35%"
                           : totalStatCount && totalStatCount > 0
-                          ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
-                          : "100%",
+                            ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
+                            : "100%",
                     }}
                   />
                 </div>
@@ -784,9 +796,10 @@ export default function InstagramGiveawayPage() {
               <button
                 type="button"
                 onClick={() => setShowPasteBox((v) => !v)}
-                className="font-medium text-[#A5A4C4] hover:text-[#F5F5FF]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-pink-500/40 bg-pink-500/10 px-2.5 py-1 font-semibold text-pink-200 hover:border-pink-400"
               >
-                {showPasteBox ? "Hide CSV fallback" : "CSV / export fallback"}
+                <Upload className="h-3.5 w-3.5" />
+                {showPasteBox ? "Hide Public Import" : "Public CSV / Paste Import (No Login)"}
               </button>
               <span className="ml-auto flex flex-wrap items-center gap-2 text-[#A5A4C4]">
                 {nextCursor && (
@@ -872,23 +885,47 @@ export default function InstagramGiveawayPage() {
             )}
 
             {showPasteBox && (
-              <div className="space-y-2.5 rounded-xl border border-[#302D55] bg-[#100F26] p-4">
-                <label
-                  htmlFor="ig-paste"
-                  className="block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Paste one participant per line (`@username, comment`)
-                </label>
+              <div className="space-y-3 rounded-xl border border-pink-500/35 bg-[#100F26] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="ig-paste"
+                    className="block text-xs font-medium text-[#F5F5FF]"
+                  >
+                    All-Users Public Import — Upload CSV/TXT or paste Instagram comments
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#302D55] bg-[#171632] px-3 py-1.5 text-xs font-medium text-[#22D3EE] hover:border-[#22D3EE]">
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload .CSV / .TXT
+                    <input
+                      type="file"
+                      accept=".csv,.txt,text/csv,text/plain"
+                      onChange={handleUploadFile}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px] text-[#A5A4C4]">
+                  Works for any public post or personal account without Meta App approval: accepts{" "}
+                  <code className="text-[#A78BFA]">@username, comment</code> CSV lines or copy-pasted Instagram comment blocks directly from desktop.
+                </p>
                 <Textarea
                   id="ig-paste"
-                  rows={4}
+                  rows={5}
                   value={pasteInput}
                   onChange={(e) => setPasteInput(e.target.value)}
-                  placeholder="@creator_fan, Entering!&#10;@gamer_two, Good luck!"
+                  placeholder={"@creator_fan, Entering! #giveaway\n@gamer_two, Good luck @friend\n\nOr paste raw Instagram web comments directly here"}
                 />
-                <Button size="sm" onClick={handleApplyPaste}>
-                  Apply Entries
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" onClick={handleApplyPaste}>
+                    Apply Entries
+                  </Button>
+                  <a
+                    href="/giveaways/campaigns"
+                    className="inline-flex h-9 items-center rounded-lg border border-[#302D55] bg-[#171632] px-3 text-xs font-medium text-[#A5A4C4] hover:border-[#8B5CF6] hover:text-[#F5F5FF]"
+                  >
+                    Or Create Public Giveaway Link (/giveaways/campaigns)
+                  </a>
+                </div>
               </div>
             )}
           </div>
