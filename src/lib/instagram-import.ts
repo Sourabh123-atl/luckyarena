@@ -35,7 +35,8 @@ function buildEntry(
   rawHandle: string,
   commentText: string,
   index: number,
-  sourcePostUrl?: string
+  sourcePostUrl?: string,
+  timestampIso = "2026-12-01T12:00:00.000Z"
 ): GiveawayComment {
   const cleanHandle = rawHandle.trim().replace(/^@+/, "");
   const cleanUrl = sourcePostUrl?.trim() || undefined;
@@ -45,7 +46,7 @@ function buildEntry(
     profileUrl: `https://www.instagram.com/${encodeURIComponent(cleanHandle)}/`,
     directCommentUrl: cleanUrl,
     commentText: commentText.trim() || "Giveaway entry",
-    commentedAt: new Date().toISOString(),
+    commentedAt: timestampIso,
   };
 }
 

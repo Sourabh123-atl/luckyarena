@@ -166,9 +166,20 @@ export function GiveawayFlowModal({
   const [revealedCount, setRevealedCount] = React.useState(0);
   const [drawResult, setDrawResult] = React.useState<GiveawayDrawLog | null>(null);
 
-  // Sync incoming defaults when modal opens
+  const wasOpenRef = React.useRef(false);
+  const onDrawCompletedRef = React.useRef(onDrawCompleted);
   React.useEffect(() => {
-    if (!open) return;
+    onDrawCompletedRef.current = onDrawCompleted;
+  }, [onDrawCompleted]);
+
+  // Sync incoming defaults ONLY on false -> true transition so parent re-renders never wipe mid-draw stage
+  React.useEffect(() => {
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     queueMicrotask(() => {
       setStage("setup");
       setWinnerCount(Math.max(1, initialWinnerCount));
@@ -416,34 +427,34 @@ export function GiveawayFlowModal({
     }, 90);
 
     const tickTimer = setInterval(() => {
-      setCountdownLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(tickTimer);
-          clearInterval(spinTimer);
-          setStage("winners");
-          onDrawCompleted?.(drawResult);
-          if (
-            typeof window !== "undefined" &&
-            !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ) {
-            confetti({
-              particleCount: 90,
-              spread: 75,
-              origin: { y: 0.6 },
-              colors: [accentColor, "#A78BFA", "#F5F5FF", "#10B981"],
-            });
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
+      setCountdownLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => {
       clearInterval(tickTimer);
       clearInterval(spinTimer);
     };
-  }, [stage, drawResult, filteredComments, accentColor, onDrawCompleted]);
+  }, [stage, drawResult, filteredComments]);
+
+  // Finalize winners cleanly when countdown reaches zero
+  React.useEffect(() => {
+    if (stage !== "revealing" || !drawResult || countdownLeft > 0) return;
+    queueMicrotask(() => {
+      setStage("winners");
+      onDrawCompletedRef.current?.(drawResult);
+      if (
+        typeof window !== "undefined" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        confetti({
+          particleCount: 90,
+          spread: 75,
+          origin: { y: 0.6 },
+          colors: [accentColor, "#A78BFA", "#F5F5FF", "#10B981"],
+        });
+      }
+    });
+  }, [stage, drawResult, countdownLeft, accentColor]);
 
   const wheelSlices = React.useMemo(
     () =>
