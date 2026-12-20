@@ -31,7 +31,10 @@ import {
   extractNumberFromText,
   rankDiscordGuesses,
 } from "../src/lib/discord-guess";
-import { parseInstagramBulkImport } from "../src/lib/instagram-import";
+import {
+  parseInstagramBulkImport,
+  parseTwoSectionColumns,
+} from "../src/lib/instagram-import";
 import type { GiveawayRuleConfig, PlatformStore } from "../src/lib/types";
 
 const STANDARD_RULES: GiveawayRuleConfig = {
@@ -801,5 +804,20 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(parsedWeb[0].commentText, "Joining this giveaway @mate!");
     assert.equal(parsedWeb[1].username, "@beta_pro");
     assert.equal(parsedWeb[1].commentText, "Count me in");
+
+    const twoSec = parseTwoSectionColumns(
+      "username\n@user_one\nuser_two",
+      "comment\nPick me!\nGood luck!",
+      "https://www.instagram.com/share/F_8-O0vmS"
+    );
+    assert.equal(twoSec.length, 2);
+    assert.equal(twoSec[0].username, "@user_one");
+    assert.equal(twoSec[0].commentText, "Pick me!");
+    assert.equal(
+      twoSec[0].directCommentUrl,
+      "https://www.instagram.com/share/F_8-O0vmS"
+    );
+    assert.equal(twoSec[1].username, "@user_two");
+    assert.equal(twoSec[1].commentText, "Good luck!");
   });
 });

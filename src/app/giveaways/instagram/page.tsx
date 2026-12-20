@@ -32,7 +32,10 @@ import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateC
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
 import { triggerCsvDownload } from "@/lib/csv";
-import { parseInstagramBulkImport } from "@/lib/instagram-import";
+import {
+  parseInstagramBulkImport,
+  parseTwoSectionColumns,
+} from "@/lib/instagram-import";
 import { useToast } from "@/components/ui/toast";
 import { extractInstagramShortcode, formatShortDate } from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
@@ -85,6 +88,11 @@ export default function InstagramGiveawayPage() {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showPasteBox, setShowPasteBox] = React.useState(false);
   const [pasteInput, setPasteInput] = React.useState("");
+  const [importMode, setImportMode] = React.useState<"two_section" | "raw">(
+    "two_section"
+  );
+  const [sectionUsernames, setSectionUsernames] = React.useState("");
+  const [sectionComments, setSectionComments] = React.useState("");
   const [showTokenBox, setShowTokenBox] = React.useState(false);
   const [connectingToken, setConnectingToken] = React.useState(false);
   const [manualAccessToken, setManualAccessToken] = React.useState("");
@@ -417,6 +425,69 @@ export default function InstagramGiveawayPage() {
     } finally {
       setConnectingToken(false);
     }
+  };
+
+  const handleApplyTwoSections = () => {
+    const imported = parseTwoSectionColumns(
+      sectionUsernames,
+      sectionComments,
+      postUrl
+    );
+    if (imported.length === 0) {
+      toast({
+        title: "Add usernames first",
+        description: "Enter at least one Instagram username in Section 1.",
+        type: "error",
+      });
+      return;
+    }
+    setComments(imported);
+    setDataSource("csv_import");
+    setShowPasteBox(false);
+    setDrawResult(null);
+    setApiNotice(null);
+    toast({
+      title: "2-Section entries loaded",
+      description: `Loaded ${imported.length} Username + Comment rows.`,
+      type: "success",
+    });
+  };
+
+  const handleDownloadTwoColumnCsv = () => {
+    const rowsFromSections = parseTwoSectionColumns(
+      sectionUsernames,
+      sectionComments,
+      postUrl
+    );
+    const sourceRows =
+      rowsFromSections.length > 0 ? rowsFromSections : comments;
+    if (sourceRows.length === 0) {
+      // Download a clean 2-column template when empty
+      triggerCsvDownload(
+        "instagram-giveaway-template.csv",
+        ["username", "comment"],
+        [
+          ["@example_user1", "Count me in! #giveaway"],
+          ["@example_user2", "Good luck @friend"],
+        ]
+      );
+      toast({
+        title: "2-Column CSV template downloaded",
+        description: "Fill username & comment columns in Excel/Sheets and upload back.",
+        type: "info",
+      });
+      return;
+    }
+    triggerCsvDownload(
+      `instagram-comments-${Date.now()}.csv`,
+      ["username", "comment"],
+      sourceRows.map((c) => [c.username, c.commentText])
+    );
+    toast({
+      title: "2-Column CSV exported",
+      description: `Exported ${sourceRows.length} rows with username & comment columns.`,
+      type: "success",
+    });
   };
 
   const handleApplyPaste = () => {
@@ -887,45 +958,128 @@ export default function InstagramGiveawayPage() {
             {showPasteBox && (
               <div className="space-y-3 rounded-xl border border-pink-500/35 bg-[#100F26] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="ig-paste"
-                    className="block text-xs font-medium text-[#F5F5FF]"
-                  >
-                    All-Users Public Import — Upload CSV/TXT or paste Instagram comments
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#302D55] bg-[#171632] px-3 py-1.5 text-xs font-medium text-[#22D3EE] hover:border-[#22D3EE]">
-                    <Upload className="h-3.5 w-3.5" />
-                    Upload .CSV / .TXT
-                    <input
-                      type="file"
-                      accept=".csv,.txt,text/csv,text/plain"
-                      onChange={handleUploadFile}
-                      className="sr-only"
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setImportMode("two_section")}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        importMode === "two_section"
+                          ? "border-pink-400 bg-pink-500/20 text-[#F5F5FF]"
+                          : "border-[#302D55] bg-[#171632] text-[#A5A4C4] hover:border-pink-400/50"
+                      }`}
+                    >
+                      2-Section (Username | Comment)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImportMode("raw")}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        importMode === "raw"
+                          ? "border-pink-400 bg-pink-500/20 text-[#F5F5FF]"
+                          : "border-[#302D55] bg-[#171632] text-[#A5A4C4] hover:border-pink-400/50"
+                      }`}
+                    >
+                      Raw Copy-Paste / CSV Text
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleDownloadTwoColumnCsv}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download 2-Col CSV
+                    </Button>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#302D55] bg-[#171632] px-3 py-1.5 text-xs font-medium text-[#22D3EE] hover:border-[#22D3EE]">
+                      <Upload className="h-3.5 w-3.5" />
+                      Upload .CSV / .TXT
+                      <input
+                        type="file"
+                        accept=".csv,.txt,text/csv,text/plain"
+                        onChange={handleUploadFile}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {importMode === "two_section" ? (
+                  <div className="space-y-3">
+                    <p className="text-[11px] text-[#A5A4C4]">
+                      Enter participants in two clean sections (Line 1 matches Line 1), then apply directly or export a clean 2-column{" "}
+                      <code className="text-[#A78BFA]">username,comment</code> CSV file.
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="ig-sec-users"
+                          className="mb-1 block text-xs font-semibold text-[#22D3EE]"
+                        >
+                          Section 1: Username (one per line)
+                        </label>
+                        <Textarea
+                          id="ig-sec-users"
+                          rows={5}
+                          value={sectionUsernames}
+                          onChange={(e) => setSectionUsernames(e.target.value)}
+                          placeholder={"@creator_fan\n@gamer_two\n@pro_player"}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="ig-sec-comments"
+                          className="mb-1 block text-xs font-semibold text-pink-300"
+                        >
+                          Section 2: Comment (matching line)
+                        </label>
+                        <Textarea
+                          id="ig-sec-comments"
+                          rows={5}
+                          value={sectionComments}
+                          onChange={(e) => setSectionComments(e.target.value)}
+                          placeholder={"Entering #giveaway\nGood luck @friend\nCount me in!"}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button size="sm" onClick={handleApplyTwoSections}>
+                        Apply 2-Section Entries
+                      </Button>
+                      <a
+                        href="/giveaways/campaigns"
+                        className="inline-flex h-9 items-center rounded-lg border border-[#302D55] bg-[#171632] px-3 text-xs font-medium text-[#A5A4C4] hover:border-[#8B5CF6] hover:text-[#F5F5FF]"
+                      >
+                        Or Create Public Giveaway Link (/giveaways/campaigns)
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-[11px] text-[#A5A4C4]">
+                      Works for any public post or personal account without Meta App approval: accepts{" "}
+                      <code className="text-[#A78BFA]">@username, comment</code> CSV lines or copy-pasted Instagram comment blocks directly from desktop.
+                    </p>
+                    <Textarea
+                      id="ig-paste"
+                      rows={5}
+                      value={pasteInput}
+                      onChange={(e) => setPasteInput(e.target.value)}
+                      placeholder={"@creator_fan, Entering! #giveaway\n@gamer_two, Good luck @friend\n\nOr paste raw Instagram web comments directly here"}
                     />
-                  </label>
-                </div>
-                <p className="text-[11px] text-[#A5A4C4]">
-                  Works for any public post or personal account without Meta App approval: accepts{" "}
-                  <code className="text-[#A78BFA]">@username, comment</code> CSV lines or copy-pasted Instagram comment blocks directly from desktop.
-                </p>
-                <Textarea
-                  id="ig-paste"
-                  rows={5}
-                  value={pasteInput}
-                  onChange={(e) => setPasteInput(e.target.value)}
-                  placeholder={"@creator_fan, Entering! #giveaway\n@gamer_two, Good luck @friend\n\nOr paste raw Instagram web comments directly here"}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" onClick={handleApplyPaste}>
-                    Apply Entries
-                  </Button>
-                  <a
-                    href="/giveaways/campaigns"
-                    className="inline-flex h-9 items-center rounded-lg border border-[#302D55] bg-[#171632] px-3 text-xs font-medium text-[#A5A4C4] hover:border-[#8B5CF6] hover:text-[#F5F5FF]"
-                  >
-                    Or Create Public Giveaway Link (/giveaways/campaigns)
-                  </a>
-                </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button size="sm" onClick={handleApplyPaste}>
+                        Apply Entries
+                      </Button>
+                      <a
+                        href="/giveaways/campaigns"
+                        className="inline-flex h-9 items-center rounded-lg border border-[#302D55] bg-[#171632] px-3 text-xs font-medium text-[#A5A4C4] hover:border-[#8B5CF6] hover:text-[#F5F5FF]"
+                      >
+                        Or Create Public Giveaway Link (/giveaways/campaigns)
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

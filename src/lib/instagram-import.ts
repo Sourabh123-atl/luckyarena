@@ -175,3 +175,40 @@ export function parseInstagramBulkImport(
   flushPending();
   return results;
 }
+
+/**
+ * Pairs separate Username and Comment columns (two sections) line-by-line
+ * into normalized `GiveawayComment` entries for 2-column CSV & giveaway draws.
+ */
+export function parseTwoSectionColumns(
+  usernamesText: string,
+  commentsText: string,
+  sourcePostUrl?: string
+): GiveawayComment[] {
+  const userLines = usernamesText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const commentLines = commentsText
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+
+  const results: GiveawayComment[] = [];
+  for (let i = 0; i < userLines.length; i += 1) {
+    const rawHandle = userLines[i];
+    if (
+      i === 0 &&
+      /^(user|username|handle|author|account)$/i.test(
+        rawHandle.replace(/^@+/, "")
+      )
+    ) {
+      continue;
+    }
+    const rawComment =
+      commentLines[i] && !/^(comment|comments|text|message)$/i.test(commentLines[i])
+        ? commentLines[i]
+        : commentLines[i] || "Giveaway entry";
+    results.push(buildEntry(rawHandle, rawComment, results.length, sourcePostUrl));
+  }
+  return results;
+}
