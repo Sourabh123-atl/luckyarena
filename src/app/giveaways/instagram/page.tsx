@@ -277,8 +277,11 @@ export default function InstagramGiveawayPage() {
         if (data.configured === false || data.needsOAuth) {
           const noticeMsg = data.needsOAuth
             ? "Connect your Instagram Professional account first using Meta OAuth to pull live comments from this link."
-            : "Live Instagram OAuth is not configured on this server yet (META_APP_ID & META_APP_SECRET are missing). Paste a Meta Graph API Access Token or import a CSV export below.";
+            : "Live Instagram OAuth is not configured on this server yet (META_APP_ID & META_APP_SECRET are missing). Paste a Meta Graph API Access Token or use the Public 2-Section / CSV Import opened below.";
           setApiNotice(noticeMsg);
+          if (!data.needsOAuth) {
+            setShowPasteBox(true);
+          }
           toast({
             title: data.needsOAuth
               ? "Connect Instagram account"
@@ -695,7 +698,7 @@ export default function InstagramGiveawayPage() {
                     setPostUrl(e.target.value);
                     setSelectedMediaId("");
                   }}
-                  placeholder="https://www.instagram.com/p/..."
+                  placeholder="https://www.instagram.com/p/... or /reel/... or /share/..."
                 />
                 <Button
                   onClick={() => handleFetchByLink()}
