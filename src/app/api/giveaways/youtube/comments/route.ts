@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const urlOrId = String(body?.url || "");
-    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 25);
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 2)), 25);
     const includeReplies = Boolean(body?.includeReplies);
     const initialPageToken = body?.pageToken ? String(body.pageToken) : undefined;
     const videoId = extractYouTubeVideoId(urlOrId);
@@ -74,12 +74,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // Fetch video snippet, status & liveStreamingDetails metadata
-    const videoRes = await fetchWithRetry(
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,liveStreamingDetails&id=${encodeURIComponent(
-        videoId
-      )}&key=${encodeURIComponent(apiKey)}`
-    );
+    const firstParams = new URLSearchParams({
+      part: includeReplies ? "snippet,replies" : "snippet",
+      videoId,
+      maxResults: "100",
+      textFormat: "plainText",
+      key: apiKey,
+    });
+    if (initialPageToken) firstParams.set("pageToken", initialPageToken);
+
+    // Run video metadata + first comments page in parallel to keep initial fetch < 1s
+    const [videoRes, firstCommentsRes] = await Promise.all([
+      fetchWithRetry(
+        `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,liveStreamingDetails&id=${encodeURIComponent(
+          videoId
+        )}&key=${encodeURIComponent(apiKey)}`
+      ),
+      fetchWithRetry(
+        `https://www.googleapis.com/youtube/v3/commentThreads?${firstParams.toString()}`
+      ),
+    ]);
 
     if (!videoRes.ok) {
       const errText = await videoRes.text();
@@ -106,18 +120,23 @@ export async function POST(request: Request) {
     let pagesFetched = 0;
 
     while (pagesFetched < maxPages) {
-      const params = new URLSearchParams({
-        part: includeReplies ? "snippet,replies" : "snippet",
-        videoId,
-        maxResults: "100",
-        textFormat: "plainText",
-        key: apiKey,
-      });
-      if (pageToken) params.set("pageToken", pageToken);
+      let res: Response;
+      if (pagesFetched === 0) {
+        res = firstCommentsRes;
+      } else {
+        const params = new URLSearchParams({
+          part: includeReplies ? "snippet,replies" : "snippet",
+          videoId,
+          maxResults: "100",
+          textFormat: "plainText",
+          key: apiKey,
+        });
+        if (pageToken) params.set("pageToken", pageToken);
 
-      const res = await fetchWithRetry(
-        `https://www.googleapis.com/youtube/v3/commentThreads?${params.toString()}`
-      );
+        res = await fetchWithRetry(
+          `https://www.googleapis.com/youtube/v3/commentThreads?${params.toString()}`
+        );
+      }
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => null);

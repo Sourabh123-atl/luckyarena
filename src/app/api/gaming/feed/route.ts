@@ -66,24 +66,40 @@ export async function GET() {
     activityBuckets[0],
   ];
 
-  // Fetch optional public gaming catalog from FreeToGame public API (real non-secret API)
+  // Cache optional public FreeToGame trending list in memory for 15 minutes (<1ms repeat hits)
+  const gState = globalThis as unknown as {
+    __laFreeToGameCache?: { items: FreeToGameEntry[]; expiresAt: number };
+  };
   let publicGamesFeed: FreeToGameEntry[] = [];
   let publicFeedAvailable = false;
-  try {
-    const feedRes = await fetchWithRetry(
-      "https://www.freetogame.com/api/games?sort-by=popularity",
-      { cache: "no-store" },
-      { retries: 1, timeoutMs: 4000 }
-    );
-    if (feedRes.ok) {
-      const json = await feedRes.json();
-      if (Array.isArray(json)) {
-        publicGamesFeed = json.slice(0, 6);
-        publicFeedAvailable = true;
+
+  if (
+    gState.__laFreeToGameCache &&
+    gState.__laFreeToGameCache.expiresAt > Date.now()
+  ) {
+    publicGamesFeed = gState.__laFreeToGameCache.items;
+    publicFeedAvailable = publicGamesFeed.length > 0;
+  } else {
+    try {
+      const feedRes = await fetchWithRetry(
+        "https://www.freetogame.com/api/games?sort-by=popularity",
+        { cache: "no-store" },
+        { retries: 0, timeoutMs: 550 }
+      );
+      if (feedRes.ok) {
+        const json = await feedRes.json();
+        if (Array.isArray(json)) {
+          publicGamesFeed = json.slice(0, 6);
+          publicFeedAvailable = true;
+          gState.__laFreeToGameCache = {
+            items: publicGamesFeed,
+            expiresAt: Date.now() + 15 * 60_000,
+          };
+        }
       }
+    } catch {
+      publicFeedAvailable = false;
     }
-  } catch {
-    publicFeedAvailable = false;
   }
 
   return NextResponse.json({

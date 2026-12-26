@@ -63,22 +63,33 @@ export function verifySessionToken(token: string): SessionPayload | null {
 }
 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
-  const store = await cookies();
-  const token = store.get(SESSION_COOKIE_NAME)?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (token) {
     const parsed = verifySessionToken(token);
     if (parsed) return parsed;
   }
 
+  // Skip remote Supabase auth lookup completely when no Supabase session cookie exists
+  const hasSupabaseCookie = cookieStore
+    .getAll()
+    .some((c) => c.name.startsWith("sb-"));
+  if (!hasSupabaseCookie) {
+    return null;
+  }
+
   try {
     const supabase = await getSupabaseServerClient();
     if (supabase) {
-      const { data } = await supabase.auth.getUser();
-      if (data.user) {
+      const authResult = await Promise.race([
+        supabase.auth.getUser(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (authResult && authResult.data?.user) {
+        const user = authResult.data.user;
         return {
-          userId: data.user.id,
-          role:
-            (data.user.user_metadata?.role as SessionPayload["role"]) || "user",
+          userId: user.id,
+          role: (user.user_metadata?.role as SessionPayload["role"]) || "user",
           exp: Date.now() + 3600 * 1000,
         };
       }

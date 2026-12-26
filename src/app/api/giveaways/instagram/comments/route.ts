@@ -56,20 +56,20 @@ export async function GET() {
   const fbAuthUrl =
     process.env.META_APP_ID && process.env.META_APP_SECRET
       ? `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(
-          process.env.META_APP_ID
-        )}&redirect_uri=${encodeURIComponent(
-          redirectUri
-        )}&scope=instagram_basic,instagram_manage_comments,pages_show_list&response_type=code`
+        process.env.META_APP_ID
+      )}&redirect_uri=${encodeURIComponent(
+        redirectUri
+      )}&scope=instagram_basic,instagram_manage_comments,pages_show_list&response_type=code`
       : null;
 
   const igAppId = process.env.INSTAGRAM_APP_ID;
   const igLoginUrl =
     igAppId && process.env.INSTAGRAM_APP_SECRET
       ? `https://www.instagram.com/oauth/authorize?client_id=${encodeURIComponent(
-          igAppId
-        )}&redirect_uri=${encodeURIComponent(
-          redirectUri
-        )}&scope=instagram_business_basic,instagram_business_manage_comments&response_type=code&state=ig_login`
+        igAppId
+      )}&redirect_uri=${encodeURIComponent(
+        redirectUri
+      )}&scope=instagram_business_basic,instagram_business_manage_comments&response_type=code&state=ig_login`
       : null;
 
   return NextResponse.json({
@@ -153,7 +153,7 @@ export async function POST(request: Request) {
         const redirectRes = await fetch(rawUrl, {
           method: "HEAD",
           redirect: "manual",
-          signal: AbortSignal.timeout(3000),
+          signal: AbortSignal.timeout(1100),
         });
         const location = redirectRes.headers.get("location");
         if (location) {
@@ -168,7 +168,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please enter a valid Instagram Post, Reel, or Share URL (e.g. https://www.instagram.com/p/..., /reel/..., or /share/...).",
+            "Please enter a valid Instagram Post or Reel URL (e.g. https://www.instagram.com/p/... or /reel/...).",
         },
         { status: 400 }
       );
@@ -209,7 +209,7 @@ export async function POST(request: Request) {
     const cookieHost = cookieStore.get(IG_HOST_COOKIE)?.value;
     let graphHost: "facebook" | "instagram" =
       body?.graphHost === "instagram" ||
-      (!body?.graphHost && cookieHost === "instagram")
+        (!body?.graphHost && cookieHost === "instagram")
         ? "instagram"
         : "facebook";
     let graphBase =
@@ -230,10 +230,10 @@ export async function POST(request: Request) {
       }
       const igAccount = !pagesData?.error
         ? (pagesData.data || []).find(
-            (p: {
-              instagram_business_account?: { id: string; username?: string };
-            }) => p.instagram_business_account?.id
-          )?.instagram_business_account
+          (p: {
+            instagram_business_account?: { id: string; username?: string };
+          }) => p.instagram_business_account?.id
+        )?.instagram_business_account
         : undefined;
 
       if (igAccount?.id) {

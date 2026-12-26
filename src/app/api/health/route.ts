@@ -1,23 +1,14 @@
 import { NextResponse } from "next/server";
 import { createDefaultSiteAssets, getMergedGames } from "@/lib/games";
 import { getIntegrationStatus } from "@/lib/env";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { readStore } from "@/lib/store";
+import { getStoreBackendStatus, readStore } from "@/lib/store";
 
 export async function GET() {
   const integrations = getIntegrationStatus();
   const store = await readStore();
+  const { supabaseDbConnected, supabaseDbError } = getStoreBackendStatus();
   const siteAssets = store.siteAssets || createDefaultSiteAssets();
   const games = getMergedGames(siteAssets, store.customGames || []);
-
-  let supabaseDbConnected = false;
-  let supabaseDbError: string | null = null;
-  const admin = getSupabaseAdminClient();
-  if (admin) {
-    const { error } = await admin.from("luckyarena_state").select("id").limit(1);
-    supabaseDbConnected = !error;
-    if (error) supabaseDbError = error.message;
-  }
 
   const totalParticipants =
     store.giveawayDraws.reduce((acc, g) => acc + g.eligibleCount, 0) +

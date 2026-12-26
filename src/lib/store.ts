@@ -1283,28 +1283,66 @@ export function createInitialStore(): PlatformStore {
   }).store;
 }
 
-export async function readStore(): Promise<PlatformStore> {
+const STORE_CACHE_TTL_MS = 15_000;
+
+interface StoreGlobalState {
+  __laStoreCache?: { store: PlatformStore; expiresAt: number };
+  __laStoreInflight?: Promise<PlatformStore>;
+  __laSupabaseMeta?: { connected: boolean; error: string | null };
+}
+
+const storeGlobal = globalThis as unknown as StoreGlobalState;
+
+export function getStoreBackendStatus(): {
+  supabaseDbConnected: boolean;
+  supabaseDbError: string | null;
+} {
+  return {
+    supabaseDbConnected: Boolean(storeGlobal.__laSupabaseMeta?.connected),
+    supabaseDbError: storeGlobal.__laSupabaseMeta?.error ?? null,
+  };
+}
+
+async function loadStoreFromBackend(): Promise<PlatformStore> {
   const supabase = getSupabaseAdminClient();
   if (supabase) {
     try {
-      const { data, error } = await supabase
+      const queryPromise = supabase
         .from("luckyarena_state")
         .select("payload")
         .eq("id", "main")
         .maybeSingle();
 
-      if (!error && data?.payload) {
-        const { store, changed } = migrateStoreV2(data.payload as PlatformStore);
-        if (changed) await writeStore(store);
-        return store;
-      }
+      const res = await Promise.race([
+        queryPromise,
+        new Promise<{ data: null; error: { message: string } }>((resolve) =>
+          setTimeout(
+            () => resolve({ data: null, error: { message: "Supabase read timeout" } }),
+            2500
+          )
+        ),
+      ]);
 
-      if (!error && !data) {
+      if (!res.error) {
+        storeGlobal.__laSupabaseMeta = { connected: true, error: null };
+        if (res.data?.payload) {
+          const { store, changed } = migrateStoreV2(res.data.payload as PlatformStore);
+          if (changed) void writeStore(store);
+          return store;
+        }
         const initial = createInitialStore();
-        await writeStore(initial);
+        void writeStore(initial);
         return initial;
       }
-    } catch {
+      storeGlobal.__laSupabaseMeta = {
+        connected: false,
+        error: res.error.message || "Supabase query error",
+      };
+    } catch (err) {
+      storeGlobal.__laSupabaseMeta = {
+        connected: false,
+        error: err instanceof Error ? err.message : "Supabase unreachable",
+      };
       // Fall back to local file store if table isn't migrated yet
     }
   }
@@ -1322,25 +1360,64 @@ export async function readStore(): Promise<PlatformStore> {
   }
 }
 
-export async function writeStore(store: PlatformStore): Promise<void> {
-  const supabase = getSupabaseAdminClient();
-  if (supabase) {
-    try {
-      await supabase.from("luckyarena_state").upsert({
-        id: "main",
-        payload: store,
-        updated_at: new Date().toISOString(),
-      });
-    } catch {
-      // Fall through to local disk persistence
-    }
+export async function readStore(): Promise<PlatformStore> {
+  if (process.env.NODE_ENV === "test") {
+    return loadStoreFromBackend();
   }
+
+  const cached = storeGlobal.__laStoreCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.store;
+  }
+
+  if (storeGlobal.__laStoreInflight) {
+    return storeGlobal.__laStoreInflight;
+  }
+
+  const pending = loadStoreFromBackend()
+    .then((store) => {
+      storeGlobal.__laStoreCache = {
+        store,
+        expiresAt: Date.now() + STORE_CACHE_TTL_MS,
+      };
+      return store;
+    })
+    .finally(() => {
+      storeGlobal.__laStoreInflight = undefined;
+    });
+
+  storeGlobal.__laStoreInflight = pending;
+  return pending;
+}
+
+export async function writeStore(store: PlatformStore): Promise<void> {
+  storeGlobal.__laStoreCache = {
+    store,
+    expiresAt: Date.now() + STORE_CACHE_TTL_MS,
+  };
 
   try {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(STORE_PATH, JSON.stringify(store, null, 2), "utf-8");
   } catch {
     // Graceful fallback if filesystem is read-only in certain serverless runtimes
+  }
+
+  const supabase = getSupabaseAdminClient();
+  if (supabase) {
+    try {
+      await Promise.race([
+        supabase.from("luckyarena_state").upsert({
+          id: "main",
+          payload: store,
+          updated_at: new Date().toISOString(),
+        }),
+        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+      ]);
+      storeGlobal.__laSupabaseMeta = { connected: true, error: null };
+    } catch {
+      // Local store already persisted above
+    }
   }
 }
 
