@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Loader2,
   MessageSquare,
+  Radio,
   Search,
   Sparkles,
   Upload,
@@ -30,6 +31,7 @@ import {
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
+import { YouTubeLiveKeywordPanel } from "@/components/giveaways/YouTubeLiveKeywordPanel";
 import { triggerCsvDownload } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
 import { extractYouTubeVideoId, formatShortDate } from "@/lib/utils";
@@ -79,6 +81,7 @@ export default function YouTubeGiveawayPage() {
   const [showCsvBox, setShowCsvBox] = React.useState(false);
 
   const [drawResult, setDrawResult] = React.useState<GiveawayDrawLog | null>(null);
+  const [ytTab, setYtTab] = React.useState<"comments" | "live">("comments");
   const lastAutoFetchedRef = React.useRef<string>("");
 
   const parsedVideoId = extractYouTubeVideoId(videoUrl);
@@ -437,6 +440,39 @@ export default function YouTubeGiveawayPage() {
         prizeTitle={prizeTitle}
         platform="youtube"
       />
+
+      {/* Switch between Standard Video Comments Picker & Live Stream Chat Keyword Picker */}
+      <div className="mb-5 flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          onClick={() => setYtTab("comments")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all ${
+            ytTab === "comments"
+              ? "border-[#8B5CF6] bg-gradient-to-r from-[#8B5CF6]/25 to-[#FF3CAC]/20 text-[#F8FAFC] shadow-[0_8px_22px_-8px_rgba(139,92,246,0.65)]"
+              : "border-[#232D4B] bg-[#111827] text-[#A5AEC8] hover:border-[#8B5CF6]"
+          }`}
+        >
+          <MessageSquare className="h-4 w-4 text-[#00E5FF]" />
+          Video / Shorts Comments Picker
+        </button>
+        <button
+          type="button"
+          onClick={() => setYtTab("live")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all ${
+            ytTab === "live"
+              ? "border-[#FF3CAC] bg-gradient-to-r from-[#FF3CAC]/25 to-[#00E5FF]/20 text-[#F8FAFC] shadow-[0_8px_22px_-8px_rgba(255,60,172,0.65)]"
+              : "border-[#232D4B] bg-[#111827] text-[#A5AEC8] hover:border-[#FF3CAC]"
+          }`}
+        >
+          <Radio className="h-4 w-4 animate-pulse text-[#FF3CAC]" />
+          Live Stream Chat &amp; Keyword Winner
+        </button>
+      </div>
+
+      {ytTab === "live" ? (
+        <YouTubeLiveKeywordPanel initialUrl={videoUrl} />
+      ) : (
+        <>
       {apiUnconfiguredMsg && (
         <ConfigNoticeBanner
           title={
@@ -519,9 +555,8 @@ export default function YouTubeGiveawayPage() {
                     {fetching
                       ? "Fetching comments via YouTube Data API v3..."
                       : fetchingAll
-                      ? `Loading all remaining pages (${pagesLoaded} pages)...`
-                      : `Imported ${comments.length.toLocaleString()}${
-                          totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
+                        ? `Loading all remaining pages (${pagesLoaded} pages)...`
+                        : `Imported ${comments.length.toLocaleString()}${totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
                         } comments (${pagesLoaded} page${pagesLoaded === 1 ? "" : "s"})`}
                   </span>
                   <span className="tabular-nums text-[#A78BFA]">
@@ -530,16 +565,15 @@ export default function YouTubeGiveawayPage() {
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171632]">
                   <div
-                    className={`h-full rounded-full bg-[#6366F1] transition-all duration-300 ${
-                      fetching || fetchingAll ? "animate-pulse" : ""
-                    }`}
+                    className={`h-full rounded-full bg-[#6366F1] transition-all duration-300 ${fetching || fetchingAll ? "animate-pulse" : ""
+                      }`}
                     style={{
                       width:
                         fetching
                           ? "35%"
                           : totalStatCount && totalStatCount > 0
-                          ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
-                          : "100%",
+                            ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
+                            : "100%",
                     }}
                   />
                 </div>
@@ -979,6 +1013,8 @@ export default function YouTubeGiveawayPage() {
         initialExcludePrevious={excludePreviousWinners}
         onDrawCompleted={(d) => setDrawResult(d)}
       />
+        </>
+      )}
     </AppShell>
   );
 }

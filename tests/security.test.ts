@@ -844,4 +844,50 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(typeof envStatus.discordOAuth, "boolean");
     assert.equal(typeof envStatus.discordWebhook, "boolean");
   });
+
+  it("22. YouTube Live stream URLs parse cleanly and keyword-matched live chatters pass protected draw", async () => {
+    assert.equal(
+      extractYouTubeVideoId("https://www.youtube.com/live/jfKfPfyJRdk?si=live123"),
+      "jfKfPfyJRdk"
+    );
+
+    const store = createInitialStore();
+    const out = await runProtectedDraw(store, {
+      giveawayId: "gw-yt-live-kw",
+      giveawayTitle: "Live Stream Keyword Giveaway",
+      prizeTitle: "Nitro + Gold Pass",
+      platform: "youtube",
+      sourceUrl: "https://www.youtube.com/live/jfKfPfyJRdk",
+      hostUsername: "@LiveHost",
+      winnerCount: 1,
+      deduplicateUsers: true,
+      requiredKeyword: "#COSMIC",
+      excludePreviousWinners: false,
+      requireSubscriberOnly: false,
+      dataSource: "official_api",
+      participants: [
+        {
+          id: "live-1",
+          externalCommentId: "live-1",
+          authorChannelId: "UC_LIVE_1",
+          platformAccountId: "UC_LIVE_1",
+          username: "@LiveWinnerOne",
+          commentText: "#COSMIC lets go!!",
+          commentedAt: new Date().toISOString(),
+        },
+        {
+          id: "live-2",
+          externalCommentId: "live-2",
+          authorChannelId: "UC_LIVE_2",
+          platformAccountId: "UC_LIVE_2",
+          username: "@LiveSpamNoKeyword",
+          commentText: "hello stream",
+          commentedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    assert.equal(out.draw.eligibleCount, 1);
+    assert.equal(out.draw.winners[0].username, "@LiveWinnerOne");
+  });
 });

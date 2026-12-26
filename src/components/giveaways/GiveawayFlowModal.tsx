@@ -7,17 +7,23 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Award,
   Check,
+  Clock,
+  Disc3,
   Download,
   ExternalLink,
+  Flag,
+  Gift,
   Minus,
   Plus,
   RotateCcw,
   Search,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Trophy,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import { Badge, Button, Input, Select, Textarea, ToggleSwitch } from "@/components/ui/primitives";
 import { PrizeWheel, buildWheelDisplaySlices } from "@/components/tools/PrizeWheel";
@@ -31,7 +37,57 @@ import type {
 } from "@/lib/types";
 
 type FlowStage = "setup" | "plotting" | "participants" | "revealing" | "winners";
-type AnimationMode = "spinning" | "countdown" | "wheel";
+type AnimationMode =
+  | "wheel"
+  | "spinning"
+  | "countdown"
+  | "lootbox"
+  | "race"
+  | "knockout";
+
+const REVEAL_METHODS: Array<{
+  id: AnimationMode;
+  label: string;
+  desc: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    id: "wheel",
+    label: "Spin Wheel",
+    desc: "Neon prize wheel spin",
+    icon: <Disc3 className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "spinning",
+    label: "Slot Reel",
+    desc: "3-row high-speed shuffle",
+    icon: <Sliders className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "countdown",
+    label: "Countdown",
+    desc: "Dramatic timer reveal",
+    icon: <Clock className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "lootbox",
+    label: "Mystery Crate",
+    desc: "Cyber vault unlock",
+    icon: <Gift className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "race",
+    label: "Nitro Race",
+    desc: "5-lane finish sprint",
+    icon: <Flag className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "knockout",
+    label: "Knockout",
+    desc: "Elimination survival",
+    icon: <Zap className="h-3.5 w-3.5" />,
+  },
+];
 
 const ACCENT_PALETTE = [
   "#6366F1",
@@ -465,6 +521,20 @@ export function GiveawayFlowModal({
     [filteredComments]
   );
 
+  const raceContenders = React.useMemo(() => {
+    const winName = drawResult?.winners?.[0]?.username || spinningCandidate || "@Winner";
+    const others = filteredComments
+      .map((c) => c.username)
+      .filter((u) => u.toLowerCase() !== winName.toLowerCase())
+      .slice(0, 4);
+    return [winName, ...others];
+  }, [drawResult, filteredComments, spinningCandidate]);
+
+  const progressRatio =
+    durationSec > 0
+      ? Math.min(1, Math.max(0.08, (durationSec - countdownLeft) / durationSec))
+      : 1;
+
   return (
     <AnimatePresence>
       {open && (
@@ -522,17 +592,35 @@ export function GiveawayFlowModal({
               {/* STAGE 1: SETUP CONTROLS (Winners, Substitutes, Animation, Advanced Filters) */}
               {stage === "setup" && (
                 <div className="space-y-4">
-                  {/* Preview Cover Banner */}
+                  {/* Uncropped 16:9 Giveaway Cover Banner */}
                   {thumbnailUrl && (
-                    <div className="relative overflow-hidden rounded-xl border border-[#302D55] bg-[#100F26]">
-                      <img
-                        src={thumbnailUrl}
-                        alt={giveawayTitle}
-                        className="h-36 w-full object-cover opacity-80"
-                      />
-                      <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-lg border border-[#302D55] bg-[#100F26]/90 px-3 py-1.5 text-xs font-semibold text-[#F5F5FF]">
-                        <Users className="h-3.5 w-3.5 text-[#A78BFA]" />
-                        {comments.length} Comments
+                    <div className="overflow-hidden rounded-2xl border border-[#232D4B] bg-[#080A12] shadow-lg">
+                      <div className="relative aspect-video max-h-56 w-full overflow-hidden bg-[#080A12]">
+                        <img
+                          src={thumbnailUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-md"
+                        />
+                        <img
+                          src={thumbnailUrl}
+                          alt={giveawayTitle}
+                          className="relative z-10 h-full w-full object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#232D4B] bg-[#0D111C] px-4 py-2 text-xs">
+                        <span className="truncate font-medium text-[#A5AEC8]">
+                          {giveawayTitle}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#00E5FF]">
+                            <Users className="h-3.5 w-3.5" />
+                            {comments.length} Total
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#8B5CF6]/20 px-2 py-0.5 font-semibold text-[#F8FAFC]">
+                            {filteredComments.length} Eligible
+                          </span>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -647,35 +735,42 @@ export function GiveawayFlowModal({
                     )}
                   </div>
 
-                  {/* Choose Animation + Duration + Brand Color */}
-                  <div className="space-y-3 rounded-xl border border-[#302D55] bg-[#1D1B3B] p-4">
+                  {/* Choose Winner Reveal Method (6 Interactive Modes) + Duration + Color */}
+                  <div className="space-y-3 rounded-xl border border-[#232D4B] bg-[#111827] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold text-[#F5F5FF]">
-                        Choose Animation
+                      <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
+                        Winner Selection &amp; Reveal Method (6 Modes)
                       </p>
-                      <div className="flex rounded-lg border border-[#302D55] bg-[#100F26] p-0.5 text-[11px] font-semibold">
-                        {(["spinning", "countdown", "wheel"] as const).map(
-                          (mode) => (
-                            <button
-                              key={mode}
-                              type="button"
-                              onClick={() => setAnimationMode(mode)}
-                              className={`rounded-md px-2.5 py-1 uppercase transition-colors ${
-                                animationMode === mode
-                                  ? "text-[#F5F5FF]"
-                                  : "text-[#A5A4C4] hover:text-[#F5F5FF]"
-                              }`}
-                              style={
-                                animationMode === mode
-                                  ? { backgroundColor: accentColor }
-                                  : undefined
-                              }
-                            >
-                              {mode}
-                            </button>
-                          )
-                        )}
-                      </div>
+                      <span className="text-[11px] text-[#A5AEC8]">
+                        Backed by cryptographic RNG
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {REVEAL_METHODS.map((m) => {
+                        const active = animationMode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setAnimationMode(m.id)}
+                            className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition-all ${
+                              active
+                                ? "border-[#00E5FF] bg-[#080A12] text-[#F8FAFC] shadow-[0_0_20px_-8px_rgba(0,229,255,0.75)]"
+                                : "border-[#232D4B] bg-[#0D111C] text-[#A5AEC8] hover:border-[#8B5CF6] hover:text-[#F8FAFC]"
+                            }`}
+                          >
+                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#F8FAFC]">
+                              <span style={{ color: active ? "#00E5FF" : accentColor }}>
+                                {m.icon}
+                              </span>
+                              {m.label}
+                            </span>
+                            <span className="text-[10px] text-[#A5AEC8]">
+                              {m.desc}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -1119,11 +1214,11 @@ export function GiveawayFlowModal({
                 </div>
               )}
 
-              {/* STAGE 4: ANIMATED REVEAL (COUNTDOWN / SPINNING / WHEEL) */}
+              {/* STAGE 4: ANIMATED REVEAL (6 INTERACTIVE MODES) */}
               {stage === "revealing" && (
-                <div className="flex flex-col items-center justify-center py-10 text-center">
+                <div className="flex flex-col items-center justify-center py-8 text-center">
                   {animationMode === "countdown" && (
-                    <div className="relative flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#302D55] bg-[#100F26]">
+                    <div className="relative flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#232D4B] bg-[#080A12] shadow-[0_0_40px_-10px_rgba(139,92,246,0.75)]">
                       <div
                         className="absolute inset-0 rounded-full border-4 transition-all duration-1000"
                         style={{
@@ -1135,7 +1230,7 @@ export function GiveawayFlowModal({
                           }% 0)`,
                         }}
                       />
-                      <span className="font-display text-6xl font-bold tabular-nums text-[#F5F5FF]">
+                      <span className="font-display text-6xl font-bold tabular-nums text-[#F8FAFC]">
                         {countdownLeft}
                       </span>
                     </div>
@@ -1143,15 +1238,23 @@ export function GiveawayFlowModal({
 
                   {animationMode === "spinning" && (
                     <div
-                      className="w-full max-w-sm rounded-2xl border-2 bg-[#100F26] p-6"
+                      className="w-full max-w-md space-y-2 rounded-2xl border-2 bg-[#080A12] p-6 shadow-[0_0_32px_-8px_rgba(0,229,255,0.45)]"
                       style={{ borderColor: accentColor }}
                     >
-                      <p className="text-[11px] font-semibold tracking-wider uppercase text-[#A5A4C4]">
-                        Rolling Verified Entries · {countdownLeft}s
+                      <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
+                        🎰 High-Speed Slot Reel · {countdownLeft}s
                       </p>
-                      <p className="font-display mt-3 truncate text-2xl font-bold text-[#F5F5FF]">
-                        {spinningCandidate || "Selecting..."}
-                      </p>
+                      <div className="space-y-1.5 rounded-xl border border-[#232D4B] bg-[#111827] p-3">
+                        <p className="truncate text-xs text-[#A5AEC8]/55">
+                          {raceContenders[1] || "@contender"}
+                        </p>
+                        <p className="font-display truncate rounded-lg border border-[#00E5FF]/50 bg-[#080A12] py-2.5 text-2xl font-bold text-[#F8FAFC]">
+                          {spinningCandidate || "Shuffling..."}
+                        </p>
+                        <p className="truncate text-xs text-[#A5AEC8]/55">
+                          {raceContenders[2] || "@challenger"}
+                        </p>
+                      </div>
                     </div>
                   )}
 
@@ -1166,8 +1269,106 @@ export function GiveawayFlowModal({
                     />
                   )}
 
-                  <p className="mt-5 text-xs text-[#A5A4C4]">
-                    Sampling securely from {filteredComments.length} plotted
+                  {animationMode === "lootbox" && (
+                    <div className="w-full max-w-md space-y-4">
+                      <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
+                        🎁 Unlocking Encrypted Winner Vault · {countdownLeft}s
+                      </p>
+                      <div className="grid grid-cols-3 gap-3">
+                        {[0, 1, 2].map((crateIdx) => (
+                          <motion.div
+                            key={crateIdx}
+                            animate={{
+                              rotate: [0, -3, 3, -2, 0],
+                              scale: [1, 1.04, 1],
+                            }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 0.7,
+                              delay: crateIdx * 0.14,
+                            }}
+                            className="flex flex-col items-center justify-center rounded-2xl border border-[#8B5CF6]/60 bg-gradient-to-br from-[#111827] to-[#080A12] p-4 shadow-[0_0_24px_-8px_rgba(255,60,172,0.55)]"
+                          >
+                            <Gift className="h-8 w-8 text-[#00E5FF]" />
+                            <span className="mt-2 font-ui text-[11px] font-bold text-[#F8FAFC]">
+                              Vault #{crateIdx + 1}
+                            </span>
+                          </motion.div>
+                        ))}
+                      </div>
+                      <p className="font-display text-sm font-bold text-[#00E5FF]">
+                        Decrypting: {spinningCandidate || "Checking Hash..."}
+                      </p>
+                    </div>
+                  )}
+
+                  {animationMode === "race" && (
+                    <div className="w-full max-w-lg space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5 text-left">
+                      <div className="flex items-center justify-between">
+                        <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
+                          🏁 Cyber Nitro Sprint · {countdownLeft}s
+                        </p>
+                        <span className="text-[11px] font-semibold text-[#FF3CAC]">
+                          FINISH LINE
+                        </span>
+                      </div>
+                      <div className="space-y-2.5">
+                        {raceContenders.map((name, idx) => {
+                          const lanePct =
+                            idx === 0
+                              ? Math.round(14 + progressRatio * 84)
+                              : Math.round(10 + progressRatio * (68 - idx * 9));
+                          return (
+                            <div key={`${name}-${idx}`} className="space-y-1">
+                              <div className="flex justify-between text-[11px]">
+                                <span className="font-semibold text-[#F8FAFC]">
+                                  {name}
+                                </span>
+                                <span className="font-mono text-[#00E5FF]">
+                                  {lanePct}%
+                                </span>
+                              </div>
+                              <div className="h-3 w-full overflow-hidden rounded-full bg-[#111827]">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#00E5FF] to-[#FF3CAC] transition-all duration-700"
+                                  style={{ width: `${lanePct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {animationMode === "knockout" && (
+                    <div className="w-full max-w-md space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
+                      <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
+                        ⚡ Arena Elimination Round · {countdownLeft}s
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {raceContenders.map((name, idx) => {
+                          const eliminated =
+                            idx > 0 && progressRatio > idx * 0.2;
+                          return (
+                            <span
+                              key={`${name}-${idx}`}
+                              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                                eliminated
+                                  ? "border-red-500/30 bg-red-950/30 text-red-300/40 line-through"
+                                  : "border-[#00E5FF]/60 bg-[#111827] text-[#F8FAFC] shadow-[0_0_16px_-6px_rgba(0,229,255,0.65)]"
+                              }`}
+                            >
+                              {name}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="mt-5 text-xs text-[#A5AEC8]">
+                    Sampling cryptographically from {filteredComments.length} plotted
                     entries...
                   </p>
                 </div>
