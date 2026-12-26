@@ -29,6 +29,7 @@ export function ExploreTournamentsClient() {
   const setGameFilter = (game: string) =>
     setFilterOverride({ fromParam: paramGame, game });
   const [query, setQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
   const [tournaments, setTournaments] = React.useState<Tournament[]>([]);
   const [games, setGames] = React.useState<GameConfig[]>(DEFAULT_GAMES);
   const [siteAssets, setSiteAssets] = React.useState<SiteAssets | undefined>();
@@ -56,6 +57,7 @@ export function ExploreTournamentsClient() {
 
   const filtered = tournaments.filter((t) => {
     if (gameFilter !== "all" && t.gameSlug !== gameFilter) return false;
+    if (statusFilter !== "all" && t.status !== statusFilter) return false;
     if (
       query.trim() &&
       !t.title.toLowerCase().includes(query.toLowerCase()) &&
@@ -129,6 +131,30 @@ export function ExploreTournamentsClient() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+      </div>
+
+      {/* Tournament Lifecycle Status Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "all", label: "All Statuses" },
+          { id: "live", label: "Live Now" },
+          { id: "registration_open", label: "Registration Open" },
+          { id: "upcoming", label: "Upcoming" },
+          { id: "completed", label: "Completed" },
+        ].map((st) => (
+          <button
+            key={st.id}
+            type="button"
+            onClick={() => setStatusFilter(st.id)}
+            className={`rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+              statusFilter === st.id
+                ? "border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]"
+                : "border-[#232D4B] bg-[#0D111C] text-[#A5AEC8] hover:border-[#8B5CF6]"
+            }`}
+          >
+            {st.label}
+          </button>
+        ))}
       </div>
 
       {loading ? (

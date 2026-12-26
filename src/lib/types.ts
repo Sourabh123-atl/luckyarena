@@ -38,7 +38,13 @@ export interface ContactMessage {
 export interface ConnectedAccount {
   id: string;
   userId: string;
-  platform: "youtube" | "instagram" | "facebook" | "google" | "supercell";
+  platform:
+  | "youtube"
+  | "instagram"
+  | "facebook"
+  | "discord"
+  | "google"
+  | "supercell";
   platformAccountId?: string;
   handle: string;
   accountType: string;
@@ -632,6 +638,29 @@ export interface GameConfig {
   isCustom?: boolean;
 }
 
+export interface NotificationItem {
+  id: string;
+  userId?: string;
+  category: "tournament" | "giveaway" | "discord" | "system" | "match";
+  title: string;
+  message: string;
+  href?: string;
+  readByUserIds: string[];
+  createdAt: string;
+}
+
+export interface AdminPlatformSettings {
+  maintenanceBanner?: string;
+  discordInviteUrl?: string;
+  modules: {
+    giveaways: boolean;
+    tournaments: boolean;
+    discordHub: boolean;
+    cocHub: boolean;
+    antiFraud: boolean;
+  };
+}
+
 export interface PlatformStore {
   seededV2?: boolean;
   users: UserProfile[];
@@ -649,6 +678,8 @@ export interface PlatformStore {
   auditLogs: AuditLogEntry[];
   siteAssets?: SiteAssets;
   customGames?: GameConfig[];
+  notifications?: NotificationItem[];
+  adminSettings?: AdminPlatformSettings;
   // Anti-fraud & verification collections
   defaultGiveawayRules?: GiveawayRuleConfig;
   giveawayCampaigns?: GiveawayCampaign[];

@@ -52,12 +52,15 @@ interface ApiConnectionsStatus {
   instagramLoginConfigured: boolean;
   facebookPageTokenConfigured: boolean;
   discordBotConfigured?: boolean;
+  discordOAuthConfigured?: boolean;
+  discordWebhookConfigured?: boolean;
   emailOtpConfigured: boolean;
   supabaseConfigured: boolean;
   clashOfClansConfigured: boolean;
   appUrl: string;
   instagramCallbackUrl: string;
   googleCallbackUrl: string;
+  discordCallbackUrl?: string;
 }
 
 export default function AdminDashboardPage() {
@@ -314,6 +317,16 @@ export default function AdminDashboardPage() {
                     hint: "Env: DISCORD_BOT_TOKEN",
                   },
                   {
+                    label: "Discord OAuth2",
+                    ok: Boolean(apiConnections.discordOAuthConfigured),
+                    hint: "Env: DISCORD_CLIENT_ID + SECRET",
+                  },
+                  {
+                    label: "Discord Webhook",
+                    ok: Boolean(apiConnections.discordWebhookConfigured),
+                    hint: "Env: DISCORD_WEBHOOK_URL",
+                  },
+                  {
                     label: "Email OTP (Resend)",
                     ok: apiConnections.emailOtpConfigured,
                     hint: "Env: RESEND_API_KEY",
@@ -356,6 +369,14 @@ export default function AdminDashboardPage() {
                     {apiConnections.googleCallbackUrl}
                   </code>
                 </div>
+                {apiConnections.discordCallbackUrl && (
+                  <div className="rounded-lg border border-[#302D55] bg-[#100F26] px-3 py-2 sm:col-span-2">
+                    <span className="font-semibold text-[#F5F5FF]">Discord OAuth2 Redirect URI: </span>
+                    <code className="break-all text-[#00E5FF]">
+                      {apiConnections.discordCallbackUrl}
+                    </code>
+                  </div>
+                )}
               </div>
             </Card>
           )}

@@ -35,6 +35,8 @@ import {
   parseInstagramBulkImport,
   parseTwoSectionColumns,
 } from "../src/lib/instagram-import";
+import { DEFAULT_GAMES } from "../src/lib/games";
+import { getIntegrationStatus } from "../src/lib/env";
 import type { GiveawayRuleConfig, PlatformStore } from "../src/lib/types";
 
 const STANDARD_RULES: GiveawayRuleConfig = {
@@ -819,5 +821,27 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     );
     assert.equal(twoSec[1].username, "@user_two");
     assert.equal(twoSec[1].commentText, "Good luck!");
+  });
+
+  it("21. Trending games catalog includes downloadable banners for COC, BGMI, Free Fire, Valorant, COD Mobile, Minecraft, Roblox & Genshin Impact", () => {
+    const expectedSlugs = [
+      "clash-of-clans",
+      "bgmi",
+      "free-fire",
+      "valorant",
+      "cod-mobile",
+      "minecraft",
+      "roblox",
+      "genshin-impact",
+    ];
+    for (const slug of expectedSlugs) {
+      const game = DEFAULT_GAMES.find((g) => g.slug === slug);
+      assert.ok(game, `Expected ${slug} in DEFAULT_GAMES`);
+      assert.ok(game.bannerUrl.startsWith("/images/games/"));
+    }
+    const envStatus = getIntegrationStatus();
+    assert.equal(typeof envStatus.discordBot, "boolean");
+    assert.equal(typeof envStatus.discordOAuth, "boolean");
+    assert.equal(typeof envStatus.discordWebhook, "boolean");
   });
 });

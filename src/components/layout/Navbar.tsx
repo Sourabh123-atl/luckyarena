@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/brand-icons";
 import { BrandLogo } from "./BrandLogo";
 import { ThemeToggle } from "./ThemeToggle";
+import { NotificationBell } from "./NotificationBell";
 import { InstallAppButton } from "@/components/pwa/PwaInstallControl";
 import { useAuth } from "@/components/auth/auth-context";
 import { cn } from "@/lib/utils";
@@ -258,6 +259,7 @@ export function Navbar() {
         {/* Desktop Auth Actions */}
         <div className="hidden shrink-0 items-center gap-1.5 lg:flex xl:gap-2">
           <InstallAppButton />
+          <NotificationBell />
           <ThemeToggle compact />
           {user ? (
             <>
@@ -299,6 +301,7 @@ export function Navbar() {
         {/* Mobile / Tablet Compact Controls */}
         <div className="flex items-center gap-2 lg:hidden">
           <InstallAppButton compact />
+          <NotificationBell />
           <ThemeToggle compact />
           {!user && (
             <Link

@@ -6,6 +6,7 @@ import { ArrowRight, Crown, Shield, Swords, Trophy, Users } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Badge, Card, Skeleton } from "@/components/ui/primitives";
+import { DiscordConnectPanel } from "@/components/discord/DiscordConnectPanel";
 import type { CocClan, GiveawayDrawLog, TeamRecord } from "@/lib/types";
 
 export default function CommunityPage() {
@@ -61,6 +62,8 @@ export default function CommunityPage() {
             </Link>
           </div>
         </div>
+
+        <DiscordConnectPanel returnTo="/community" />
 
         {loading ? (
           <Skeleton className="h-64 w-full" />

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Inter, Orbitron, Rajdhani } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/components/auth/auth-context";
@@ -12,8 +12,15 @@ const inter = Inter({
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space",
+const orbitron = Orbitron({
+  variable: "--font-orbitron",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  display: "swap",
+});
+
+const rajdhani = Rajdhani({
+  variable: "--font-rajdhani",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
   display: "swap",
@@ -45,7 +52,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#090B16",
+  themeColor: "#080A12",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -54,7 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased dark`}
+      className={`${inter.variable} ${orbitron.variable} ${rajdhani.variable} h-full antialiased dark`}
     >
       <head>
         <meta name="color-scheme" content="dark light" />
@@ -64,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-[#090B16] pb-16 text-[#F8FAFC] selection:bg-[#8B5CF6]/35 selection:text-[#F8FAFC] lg:pb-0">
+      <body className="min-h-full flex flex-col bg-[#080A12] pb-16 text-[#F8FAFC] selection:bg-[#8B5CF6]/35 selection:text-[#F8FAFC] lg:pb-0">
         <a
           href="#main-content"
           className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#8B5CF6] px-4 py-2 text-sm font-semibold text-[#F8FAFC]"

@@ -40,6 +40,7 @@ import {
 import { WinnerCertificateCard } from "@/components/giveaways/WinnerCertificateCard";
 import { GiveawayLaunchProfileBar } from "@/components/giveaways/GiveawayLaunchProfileBar";
 import { GiveawayFlowModal } from "@/components/giveaways/GiveawayFlowModal";
+import { DiscordConnectPanel } from "@/components/discord/DiscordConnectPanel";
 import { PrizeWheel, buildWheelDisplaySlices } from "@/components/tools/PrizeWheel";
 import { triggerCsvDownload } from "@/lib/csv";
 import { extractNumberFromText, type RankedGuessEntry } from "@/lib/discord-guess";
@@ -1217,6 +1218,10 @@ export default function DiscordGiveawayPage() {
         initialDeduplicate={deduplicateUsers}
         onDrawCompleted={(d) => setDrawResult(d)}
       />
+
+      <div className="mt-6">
+        <DiscordConnectPanel returnTo="/giveaways/discord" />
+      </div>
     </AppShell>
   );
 }

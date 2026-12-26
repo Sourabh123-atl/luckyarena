@@ -17,13 +17,13 @@ export function Button({
 }: ButtonProps) {
   const variants = {
     primary:
-      "bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-semibold shadow-[0_8px_24px_-8px_rgba(236,72,153,0.45)]",
+      "bg-gradient-to-r from-[#8B5CF6] to-[#FF3CAC] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-ui font-bold tracking-wide shadow-[0_10px_28px_-8px_rgba(255,60,172,0.55)]",
     gold:
-      "bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-semibold shadow-sm",
+      "bg-gradient-to-r from-[#F59E0B] to-[#FF3CAC] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-ui font-bold tracking-wide shadow-sm",
     secondary:
-      "bg-[#1D2340] text-[#F8FAFC] border border-[#242C4A] hover:border-[#22D3EE]/60 hover:bg-[#242C4A] font-medium",
+      "bg-[#192238] text-[#F8FAFC] border border-[#232D4B] hover:border-[#00E5FF]/70 hover:bg-[#1E2A45] font-ui font-semibold",
     outline:
-      "border border-[#242C4A] bg-[#101426] text-[#F8FAFC] hover:border-[#8B5CF6]/70 hover:bg-[#1D2340]",
+      "border border-[#232D4B] bg-[#0D111C] text-[#F8FAFC] hover:border-[#8B5CF6]/80 hover:bg-[#111827] font-ui font-semibold",
     ghost:
       "bg-transparent text-[#A5AEC8] hover:bg-[#1D2340] hover:text-[#F8FAFC]",
     danger:

@@ -3,6 +3,9 @@ export interface IntegrationStatus {
   youtube: boolean;
   metaInstagram: boolean;
   clashOfClans: boolean;
+  discordBot: boolean;
+  discordOAuth: boolean;
+  discordWebhook: boolean;
   appUrl: string;
 }
 
@@ -24,6 +27,11 @@ export function getIntegrationStatus(): IntegrationStatus {
         (process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET)
     ),
     clashOfClans: Boolean(process.env.COC_API_TOKEN),
+    discordBot: Boolean(process.env.DISCORD_BOT_TOKEN),
+    discordOAuth: Boolean(
+      process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET
+    ),
+    discordWebhook: Boolean(process.env.DISCORD_WEBHOOK_URL),
     appUrl: resolvedAppUrl,
   };
 }

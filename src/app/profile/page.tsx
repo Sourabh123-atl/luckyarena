@@ -3,6 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import {
+  Award,
+  Flame,
   LogOut,
   Save,
   Shield,
@@ -11,8 +13,13 @@ import {
   Trash2,
   Trophy,
   User,
+  Zap,
 } from "lucide-react";
-import { InstagramIcon, YoutubeIcon } from "@/components/ui/brand-icons";
+import {
+  DiscordIcon,
+  InstagramIcon,
+  YoutubeIcon,
+} from "@/components/ui/brand-icons";
 import { GiveawayProfileModal } from "@/components/giveaways/GiveawayProfileModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/components/auth/auth-context";
@@ -57,7 +64,7 @@ export default function ProfileSettingsPage() {
       .then((d) => {
         if (d?.sessions) setSessions(d.sessions);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   React.useEffect(() => {
@@ -158,11 +165,78 @@ export default function ProfileSettingsPage() {
     }
   };
 
+  const totalXp = React.useMemo(() => {
+    const tourXp = tournaments.length * 180;
+    const drawXp = draws.length * 90;
+    const accXp = accounts.length * 150;
+    const verifiedXp = user?.isVerified ? 350 : 0;
+    return 150 + tourXp + drawXp + accXp + verifiedXp;
+  }, [tournaments.length, draws.length, accounts.length, user?.isVerified]);
+
+  const gamerLevel = Math.max(1, Math.floor(totalXp / 500) + 1);
+  const levelProgressPct = Math.round(((totalXp % 500) / 500) * 100);
+
   return (
     <AppShell
-      title="Profile & Settings"
-      subtitle="Manage your creator identity, connected social accounts, giveaway history, and tournament records"
+      title="Gamer Identity & Settings"
+      subtitle="Track your XP level, achievements, Discord & social accounts, security sessions, and tournament history"
     >
+      {/* Gamer XP & Rank Showcase */}
+      <Card className="border-[#232D4B] bg-gradient-to-r from-[#0D111C] via-[#111827] to-[#192238] p-6">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#00E5FF]/50 bg-gradient-to-br from-[#8B5CF6]/30 to-[#FF3CAC]/30 font-display text-2xl font-bold text-[#F8FAFC] shadow-[0_0_24px_-6px_rgba(0,229,255,0.55)]">
+              {(user?.displayName || "LA").slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="primary">Level {gamerLevel}</Badge>
+                <Badge variant="gold">
+                  {gamerLevel >= 5 ? "Arena Legend" : gamerLevel >= 3 ? "Pro Challenger" : "Rising Competitor"}
+                </Badge>
+                {user?.isVerified && (
+                  <Badge variant="success">Verified Player</Badge>
+                )}
+              </div>
+              <h2 className="font-display mt-1.5 text-xl font-bold text-[#F8FAFC]">
+                {user?.displayName || "Guest Competitor"}
+              </h2>
+              <p className="text-xs text-[#A5AEC8]">
+                {totalXp.toLocaleString()} Total XP · {draws.length} Giveaways Tracked · {tournaments.length} Tournaments Active
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full max-w-sm space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-ui font-bold text-[#00E5FF] uppercase">
+                Next Level Progress
+              </span>
+              <span className="tabular-nums font-semibold text-[#F8FAFC]">
+                {totalXp % 500} / 500 XP ({levelProgressPct}%)
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#080A12] p-0.5">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#00E5FF] to-[#FF3CAC] transition-all duration-500"
+                style={{ width: `${Math.max(8, levelProgressPct)}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#232D4B] bg-[#080A12] px-2.5 py-0.5 text-[#00E5FF]">
+                <Flame className="h-3 w-3" /> {accounts.length} Linked IDs
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#232D4B] bg-[#080A12] px-2.5 py-0.5 text-[#FF3CAC]">
+                <Award className="h-3 w-3" /> {user?.role === "admin" ? "Admin Shield" : "Fair-Play Member"}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#232D4B] bg-[#080A12] px-2.5 py-0.5 text-[#8B5CF6]">
+                <Zap className="h-3 w-3" /> Instant RNG Eligible
+              </span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
@@ -246,11 +320,13 @@ export default function ProfileSettingsPage() {
               >
                 <div className="flex items-center gap-3">
                   {acc.platform === "youtube" ? (
-                    <YoutubeIcon className="h-4 w-4 text-[#A78BFA]" />
+                    <YoutubeIcon className="h-4 w-4 text-red-400" />
                   ) : acc.platform === "instagram" ? (
-                    <InstagramIcon className="h-4 w-4 text-[#A78BFA]" />
+                    <InstagramIcon className="h-4 w-4 text-[#FF3CAC]" />
+                  ) : acc.platform === "discord" ? (
+                    <DiscordIcon className="h-4 w-4 text-indigo-300" />
                   ) : (
-                    <Shield className="h-4 w-4 text-[#A78BFA]" />
+                    <Shield className="h-4 w-4 text-[#00E5FF]" />
                   )}
                   <div>
                     <p className="text-xs font-semibold text-[#F5F5FF] uppercase">
@@ -295,6 +371,13 @@ export default function ProfileSettingsPage() {
                 Link CoC
               </Button>
             </div>
+            <Link
+              href="/api/auth/discord?next=/profile"
+              className="mt-1 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/45 bg-indigo-500/15 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+            >
+              <DiscordIcon className="h-4 w-4" />
+              Connect Discord via OAuth2
+            </Link>
           </div>
         </Card>
       </div>

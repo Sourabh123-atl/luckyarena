@@ -23,12 +23,25 @@ export async function GET() {
       ),
       facebookPageTokenConfigured: Boolean(process.env.META_PAGE_ACCESS_TOKEN),
       discordBotConfigured: Boolean(process.env.DISCORD_BOT_TOKEN),
+      discordOAuthConfigured: status.discordOAuth,
+      discordWebhookConfigured: status.discordWebhook,
       emailOtpConfigured: Boolean(process.env.RESEND_API_KEY),
       supabaseConfigured: status.supabase,
       clashOfClansConfigured: status.clashOfClans,
       appUrl: status.appUrl,
       instagramCallbackUrl: `${status.appUrl}/api/auth/instagram/callback`,
       googleCallbackUrl: `${status.appUrl}/auth/callback`,
+      discordCallbackUrl: `${status.appUrl}/api/auth/discord/callback`,
+    },
+    adminSettings: store.adminSettings || {
+      discordInviteUrl: process.env.NEXT_PUBLIC_DISCORD_INVITE_URL || "",
+      modules: {
+        giveaways: true,
+        tournaments: true,
+        discordHub: true,
+        cocHub: true,
+        antiFraud: true,
+      },
     },
   });
 }
@@ -118,6 +131,37 @@ export async function PATCH(request: Request) {
         entityType: "giveaway_draw",
         entityId: drawId,
         summary: `Deleted ${removed.platform.toUpperCase()} giveaway "${removed.giveawayTitle}".`,
+      });
+    } else if (action === "update_settings") {
+      const current = store.adminSettings || {
+        modules: {
+          giveaways: true,
+          tournaments: true,
+          discordHub: true,
+          cocHub: true,
+          antiFraud: true,
+        },
+      };
+      store.adminSettings = {
+        maintenanceBanner:
+          typeof body?.maintenanceBanner === "string"
+            ? body.maintenanceBanner.trim()
+            : current.maintenanceBanner,
+        discordInviteUrl:
+          typeof body?.discordInviteUrl === "string"
+            ? body.discordInviteUrl.trim()
+            : current.discordInviteUrl,
+        modules: {
+          ...current.modules,
+          ...(body?.modules || {}),
+        },
+      };
+      await appendAuditLog(store, {
+        actor: "admin",
+        action: "ADMIN_SETTINGS_UPDATED",
+        entityType: "settings",
+        entityId: "platform",
+        summary: "Updated LuckyArena module toggles and Discord server invite settings.",
       });
     } else {
       return NextResponse.json({ error: "Unsupported admin action." }, { status: 400 });
