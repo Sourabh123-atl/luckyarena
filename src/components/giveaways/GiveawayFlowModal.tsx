@@ -179,6 +179,7 @@ export function GiveawayFlowModal({
   const [pickOneByOne, setPickOneByOne] = React.useState(false);
   const [durationSec, setDurationSec] = React.useState(5);
   const [accentColor, setAccentColor] = React.useState("#6366F1");
+  const [displayLimit, setDisplayLimit] = React.useState<"all" | 12 | 25 | 50>("all");
 
   // Advanced filters
   const [enableMinMentions, setEnableMinMentions] = React.useState(
@@ -525,10 +526,11 @@ export function GiveawayFlowModal({
     const winName = drawResult?.winners?.[0]?.username || spinningCandidate || "@Winner";
     const others = filteredComments
       .map((c) => c.username)
-      .filter((u) => u.toLowerCase() !== winName.toLowerCase())
-      .slice(0, 4);
-    return [winName, ...others];
-  }, [drawResult, filteredComments, spinningCandidate]);
+      .filter((u) => u.toLowerCase() !== winName.toLowerCase());
+    const pool = [winName, ...others];
+    if (displayLimit === "all") return pool;
+    return pool.slice(0, displayLimit);
+  }, [drawResult, filteredComments, spinningCandidate, displayLimit]);
 
   const progressRatio =
     durationSec > 0
@@ -549,7 +551,7 @@ export function GiveawayFlowModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2 }}
-            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#302D55] bg-[#171632] shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#232D4B] bg-[#0D111C] shadow-2xl"
           >
             {/* Top Host & Post Header */}
             <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#302D55] bg-[#171632]/95 px-5 py-3.5 backdrop-blur">
@@ -1031,6 +1033,25 @@ export function GiveawayFlowModal({
                       />
                     </div>
                   </div>
+
+                  {/* Full Scrollable All-Participants Plot Pool */}
+                  <div className="rounded-xl border border-[#232D4B] bg-[#080A12] p-3 text-left">
+                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#A5AEC8]">
+                      <span>All Plotted Participants ({filteredComments.length})</span>
+                      <span className="text-[#00E5FF]">Scrollable Pool</span>
+                    </div>
+                    <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1">
+                      {filteredComments.map((c, idx) => (
+                        <span
+                          key={`plot-pill-${c.id}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#232D4B] bg-[#111827] px-2.5 py-1 text-[11px] text-[#F8FAFC]"
+                        >
+                          <span className="font-mono text-[10px] text-[#00E5FF]">#{idx + 1}</span>
+                          {c.username}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1270,9 +1291,9 @@ export function GiveawayFlowModal({
                   )}
 
                   {animationMode === "lootbox" && (
-                    <div className="w-full max-w-md space-y-4">
+                    <div className="w-full max-w-xl space-y-4">
                       <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
-                        🎁 Unlocking Encrypted Winner Vault · {countdownLeft}s
+                        🎁 Unlocking Encrypted Winner Vault ({filteredComments.length} Entries) · {countdownLeft}s
                       </p>
                       <div className="grid grid-cols-3 gap-3">
                         {[0, 1, 2].map((crateIdx) => (
@@ -1299,36 +1320,67 @@ export function GiveawayFlowModal({
                       <p className="font-display text-sm font-bold text-[#00E5FF]">
                         Decrypting: {spinningCandidate || "Checking Hash..."}
                       </p>
+                      <div className="flex max-h-28 flex-wrap justify-center gap-1.5 overflow-y-auto rounded-xl border border-[#232D4B] bg-[#080A12] p-2.5">
+                        {raceContenders.map((name, idx) => (
+                          <span
+                            key={`vault-${name}-${idx}`}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                              spinningCandidate === name
+                                ? "border-[#00E5FF] bg-[#00E5FF]/20 font-bold text-[#F8FAFC]"
+                                : "border-[#232D4B] bg-[#111827] text-[#A5AEC8]"
+                            }`}
+                          >
+                            {name}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
 
                   {animationMode === "race" && (
-                    <div className="w-full max-w-lg space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5 text-left">
-                      <div className="flex items-center justify-between">
+                    <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5 text-left">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
-                          🏁 Cyber Nitro Sprint · {countdownLeft}s
+                          🏁 Cyber Nitro Sprint ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
                         </p>
-                        <span className="text-[11px] font-semibold text-[#FF3CAC]">
-                          FINISH LINE
-                        </span>
+                        <div className="flex items-center gap-1 text-[10px]">
+                          {([12, 25, 50, "all"] as const).map((lim) => (
+                            <button
+                              key={String(lim)}
+                              type="button"
+                              onClick={() => setDisplayLimit(lim)}
+                              className={`rounded px-2 py-0.5 font-semibold uppercase ${
+                                displayLimit === lim
+                                  ? "bg-[#00E5FF] text-[#080A12]"
+                                  : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
+                              }`}
+                            >
+                              {lim === "all" ? `All (${filteredComments.length})` : lim}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <div className="space-y-2.5">
+                      <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1.5">
                         {raceContenders.map((name, idx) => {
+                          const offset = ((idx * 17) % 35);
                           const lanePct =
                             idx === 0
                               ? Math.round(14 + progressRatio * 84)
-                              : Math.round(10 + progressRatio * (68 - idx * 9));
+                              : Math.round(8 + progressRatio * (42 + offset));
                           return (
                             <div key={`${name}-${idx}`} className="space-y-1">
                               <div className="flex justify-between text-[11px]">
                                 <span className="font-semibold text-[#F8FAFC]">
+                                  <span className="mr-1.5 font-mono text-[10px] text-[#A5AEC8]">
+                                    #{idx + 1}
+                                  </span>
                                   {name}
                                 </span>
                                 <span className="font-mono text-[#00E5FF]">
                                   {lanePct}%
                                 </span>
                               </div>
-                              <div className="h-3 w-full overflow-hidden rounded-full bg-[#111827]">
+                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#111827]">
                                 <div
                                   className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#00E5FF] to-[#FF3CAC] transition-all duration-700"
                                   style={{ width: `${lanePct}%` }}
@@ -1342,14 +1394,36 @@ export function GiveawayFlowModal({
                   )}
 
                   {animationMode === "knockout" && (
-                    <div className="w-full max-w-md space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
-                      <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
-                        ⚡ Arena Elimination Round · {countdownLeft}s
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-2">
+                    <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
+                          ⚡ Arena Elimination ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
+                        </p>
+                        <div className="flex items-center gap-1 text-[10px]">
+                          {([12, 25, 50, "all"] as const).map((lim) => (
+                            <button
+                              key={`ko-${String(lim)}`}
+                              type="button"
+                              onClick={() => setDisplayLimit(lim)}
+                              className={`rounded px-2 py-0.5 font-semibold uppercase ${
+                                displayLimit === lim
+                                  ? "bg-[#FF3CAC] text-white"
+                                  : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
+                              }`}
+                            >
+                              {lim === "all" ? `All (${filteredComments.length})` : lim}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex max-h-72 flex-wrap justify-center gap-2 overflow-y-auto pr-1">
                         {raceContenders.map((name, idx) => {
+                          const waveThreshold =
+                            raceContenders.length > 1
+                              ? (idx / raceContenders.length) * 0.9
+                              : 1;
                           const eliminated =
-                            idx > 0 && progressRatio > idx * 0.2;
+                            idx > 0 && progressRatio > waveThreshold;
                           return (
                             <span
                               key={`${name}-${idx}`}

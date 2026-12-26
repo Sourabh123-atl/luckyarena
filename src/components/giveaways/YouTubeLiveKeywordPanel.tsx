@@ -56,6 +56,7 @@ export function YouTubeLiveKeywordPanel({
   const [chatMessages, setChatMessages] = React.useState<GiveawayComment[]>([]);
   const [showManualChat, setShowManualChat] = React.useState(false);
   const [manualChatText, setManualChatText] = React.useState("");
+  const [liveDisplayLimit, setLiveDisplayLimit] = React.useState<25 | 50 | "all">("all");
 
   const [flowOpen, setFlowOpen] = React.useState(false);
   const [drawing, setDrawing] = React.useState(false);
@@ -473,9 +474,25 @@ export function YouTubeLiveKeywordPanel({
             <Users className="h-4 w-4 text-[#00E5FF]" />
             Keyword-Matched Live Chatters ({keywordMatchedEntries.length})
           </h3>
-          {liveKeyword.trim() && (
-            <Badge variant="primary">Filter: {liveKeyword.trim()}</Badge>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {([25, 50, "all"] as const).map((lim) => (
+              <button
+                key={String(lim)}
+                type="button"
+                onClick={() => setLiveDisplayLimit(lim)}
+                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                  liveDisplayLimit === lim
+                    ? "border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]"
+                    : "border-[#232D4B] bg-[#080A12] text-[#A5AEC8]"
+                }`}
+              >
+                {lim === "all" ? `All (${keywordMatchedEntries.length})` : `Top ${lim}`}
+              </button>
+            ))}
+            {liveKeyword.trim() && (
+              <Badge variant="primary">Filter: {liveKeyword.trim()}</Badge>
+            )}
+          </div>
         </div>
         {keywordMatchedEntries.length === 0 ? (
           <div className="mt-4">
@@ -486,8 +503,11 @@ export function YouTubeLiveKeywordPanel({
             />
           </div>
         ) : (
-          <div className="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1">
-            {keywordMatchedEntries.slice(0, 80).map((m) => (
+          <div className="mt-4 max-h-80 space-y-2 overflow-y-auto pr-1">
+            {(liveDisplayLimit === "all"
+              ? keywordMatchedEntries
+              : keywordMatchedEntries.slice(0, liveDisplayLimit)
+            ).map((m) => (
               <div
                 key={m.id}
                 className="flex items-center justify-between gap-3 rounded-xl border border-[#232D4B] bg-[#080A12] px-4 py-2.5 text-xs"
