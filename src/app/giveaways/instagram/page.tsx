@@ -138,6 +138,14 @@ export default function InstagramGiveawayPage() {
           fetch("/api/giveaways/instagram/media")
             .then((mr) => mr.json())
             .then((md) => {
+              if (md.tokenExpired) {
+                setIgConnected(false);
+                if (md.error) setApiNotice(md.error);
+                return;
+              }
+              if (md.graphHost === "instagram" || md.graphHost === "facebook") {
+                setGraphHost(md.graphHost);
+              }
               if (md.igUsername) setIgUsername(md.igUsername);
               setMediaList(md.media || []);
             })

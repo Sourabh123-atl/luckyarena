@@ -2,21 +2,16 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { fetchWithRetry } from "@/lib/http-retry";
 import { getIntegrationStatus } from "@/lib/env";
+import {
+  isMetaTokenExpired as isTokenExpired,
+  resolveInstagramAccountFromToken,
+} from "@/lib/instagram-oauth";
 import { extractInstagramShortcode } from "@/lib/utils";
 import type { GiveawayComment } from "@/lib/types";
 import {
   IG_HOST_COOKIE,
   IG_TOKEN_COOKIE,
 } from "@/app/api/auth/instagram/callback/route";
-
-function isTokenExpired(
-  status: number,
-  errPayload?: { error?: { code?: number; error_subcode?: number } } | null
-): boolean {
-  const code = errPayload?.error?.code;
-  const sub = errPayload?.error?.error_subcode;
-  return status === 401 || code === 190 || sub === 463 || sub === 467;
-}
 
 function expiredTokenResponse(message?: string) {
   const res = NextResponse.json(
@@ -226,117 +221,62 @@ export async function POST(request: Request) {
         ? "https://graph.instagram.com/v21.0"
         : "https://graph.facebook.com/v21.0";
 
-    // Resolve Instagram post/reel link shortcode via Facebook Graph API or Instagram Login API
+    // Resolve Instagram post/reel link shortcode via Facebook Graph, Meta Unified Login, or Instagram Login API
     if (!resolvedMediaId && shortcode) {
-      const pagesRes = await fetchWithRetry(
-        `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(
-          accessToken
-        )}`
+      const resolved = await resolveInstagramAccountFromToken(
+        accessToken,
+        body?.graphHost || cookieHost
       );
-      const pagesData = await pagesRes.json();
-      if (isTokenExpired(pagesRes.status, pagesData)) {
-        return expiredTokenResponse(pagesData?.error?.message);
+      if (resolved.tokenExpired) {
+        return expiredTokenResponse(resolved.error);
       }
-      const igAccount = !pagesData?.error
-        ? (pagesData.data || []).find(
-          (p: {
-            instagram_business_account?: { id: string; username?: string };
-          }) => p.instagram_business_account?.id
-        )?.instagram_business_account
-        : undefined;
-
-      if (igAccount?.id) {
-        graphBase = "https://graph.facebook.com/v21.0";
-        graphHost = "facebook";
-        igUsername = igAccount.username ? `@${igAccount.username}` : undefined;
-        const result = await findMediaByShortcode(
-          graphBase,
-          `${encodeURIComponent(igAccount.id)}/media`,
-          shortcode,
-          accessToken
+      if (!resolved.account) {
+        return NextResponse.json(
+          {
+            configured: true,
+            error:
+              resolved.error ||
+              "No Instagram Professional account linked to this token was found.",
+          },
+          { status: 400 }
         );
-        if (result.error === "__TOKEN_EXPIRED__") {
-          return expiredTokenResponse();
-        }
-        if (result.error) {
-          return NextResponse.json(
-            { configured: true, error: result.error },
-            { status: 502 }
-          );
-        }
-        if (!result.media) {
-          return NextResponse.json(
-            {
-              configured: true,
-              error: `Post "${shortcode}" was not found on your connected Professional account (${igUsername || "Instagram"}). Meta Graph API only allows fetching comments from posts owned by your connected Creator/Business account.`,
-            },
-            { status: 404 }
-          );
-        }
-        resolvedMediaId = result.media.id;
-        postCaption = result.media.caption;
-        postPermalink = result.media.permalink;
-        postThumbnailUrl =
-          result.media.thumbnail_url || result.media.media_url;
-        commentsCountStat = result.media.comments_count;
-      } else {
-        // Fallback: Try official Instagram API with Instagram Login (graph.instagram.com)
-        const meRes = await fetchWithRetry(
-          `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(
-            accessToken
-          )}`
-        );
-        const meData = await meRes.json();
-        if (isTokenExpired(meRes.status, meData)) {
-          return expiredTokenResponse(meData?.error?.message);
-        }
-
-        if (!meRes.ok || meData?.error) {
-          const detail =
-            pagesData?.error?.message ||
-            meData?.error?.message ||
-            "No Instagram Professional account linked to this token was found.";
-          return NextResponse.json(
-            { configured: true, error: detail },
-            { status: 400 }
-          );
-        }
-
-        graphBase = "https://graph.instagram.com/v21.0";
-        graphHost = "instagram";
-        igUsername = meData.username ? `@${meData.username}` : undefined;
-
-        const result = await findMediaByShortcode(
-          graphBase,
-          "me/media",
-          shortcode,
-          accessToken
-        );
-        if (result.error === "__TOKEN_EXPIRED__") {
-          return expiredTokenResponse();
-        }
-        if (result.error) {
-          return NextResponse.json(
-            { configured: true, error: result.error },
-            { status: 502 }
-          );
-        }
-        if (!result.media) {
-          return NextResponse.json(
-            {
-              configured: true,
-              error: `Post "${shortcode}" was not found on ${igUsername || "your Instagram account"}. Meta only returns comments for posts owned by the connected Professional account.`,
-            },
-            { status: 404 }
-          );
-        }
-        resolvedMediaId = result.media.id;
-        postCaption = result.media.caption;
-        postPermalink = result.media.permalink;
-        postThumbnailUrl =
-          result.media.thumbnail_url || result.media.media_url;
-        commentsCountStat = result.media.comments_count;
       }
+
+      const { account } = resolved;
+      graphBase = account.graphBase;
+      graphHost = account.graphHost;
+      igUsername = account.username;
+
+      const result = await findMediaByShortcode(
+        graphBase,
+        account.mediaEdge,
+        shortcode,
+        accessToken
+      );
+      if (result.error === "__TOKEN_EXPIRED__") {
+        return expiredTokenResponse();
+      }
+      if (result.error) {
+        return NextResponse.json(
+          { configured: true, error: result.error },
+          { status: 502 }
+        );
+      }
+      if (!result.media) {
+        return NextResponse.json(
+          {
+            configured: true,
+            error: `Post "${shortcode}" was not found on your connected Professional account (${igUsername || "Instagram"}). Meta Graph API only allows fetching comments from posts owned by your connected Creator/Business account.`,
+          },
+          { status: 404 }
+        );
+      }
+      resolvedMediaId = result.media.id;
+      postCaption = result.media.caption;
+      postPermalink = result.media.permalink;
+      postThumbnailUrl =
+        result.media.thumbnail_url || result.media.media_url;
+      commentsCountStat = result.media.comments_count;
     }
 
     if (!resolvedMediaId) {

@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
       }
 
       accessToken = data.access_token;
-      maxAge = Number(data.expires_in || 3600);
+      maxAge = Number(data.expires_in || 60 * 60 * 24 * 30);
       graphHost = "facebook";
     }
 

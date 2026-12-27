@@ -22,6 +22,7 @@ import { runProtectedDraw } from "../src/lib/security/winner-protection";
 import { syncSupabaseUserToStore } from "../src/lib/supabase/sync-user";
 import { buildCsvDocument } from "../src/lib/csv";
 import { buildWheelDisplaySlices, executeSecureDraw } from "../src/lib/rng";
+import { extractIgAccountIdFromDebugScopes } from "../src/lib/instagram-oauth";
 import {
   extractFacebookPostId,
   extractInstagramShortcode,
@@ -918,5 +919,15 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
       slices.includes(guaranteed),
       "Drawn winner must remain present in 40-slice wheel so pointer never falls back to index 0"
     );
+  });
+
+  it("24. Meta Unified Login extracts Instagram Business Account target_id from debug_token granular_scopes", () => {
+    const igId = extractIgAccountIdFromDebugScopes([
+      { scope: "ads_read", target_ids: ["1111"] },
+      { scope: "instagram_basic", target_ids: ["17841433571241734"] },
+      { scope: "instagram_manage_comments", target_ids: ["17841433571241734"] },
+    ]);
+    assert.equal(igId, "17841433571241734");
+    assert.equal(extractIgAccountIdFromDebugScopes([]), null);
   });
 });
