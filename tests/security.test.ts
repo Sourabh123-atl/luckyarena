@@ -24,6 +24,10 @@ import { buildCsvDocument } from "../src/lib/csv";
 import { buildWheelDisplaySlices, executeSecureDraw } from "../src/lib/rng";
 import { extractIgAccountIdFromDebugScopes } from "../src/lib/instagram-oauth";
 import {
+  buildUnauthenticatedRetrievalAudit,
+  normalizeInstagramPublicUrl,
+} from "../src/lib/instagram-public-poc";
+import {
   extractFacebookPostId,
   extractInstagramShortcode,
   extractYouTubeVideoId,
@@ -929,5 +933,61 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     ]);
     assert.equal(igId, "17841433571241734");
     assert.equal(extractIgAccountIdFromDebugScopes([]), null);
+  });
+
+  it("25. Zero-cost unauthenticated Instagram POC normalizes /p/ & /reel/ URLs, blocks SSRF hosts, and audits blocked/private/zero/incomplete states honestly", () => {
+    const validPost = normalizeInstagramPublicUrl(
+      "https://www.instagram.com/p/Dfri6pnkjTP/?utm_source=ig_web_copy_link"
+    );
+    assert.equal(validPost.valid, true);
+    assert.equal(validPost.shortcode, "Dfri6pnkjTP");
+    assert.equal(
+      validPost.normalizedUrl,
+      "https://www.instagram.com/p/Dfri6pnkjTP/"
+    );
+
+    const validReel = normalizeInstagramPublicUrl(
+      "instagram.com/reel/DHKKd7LT7Ax/"
+    );
+    assert.equal(validReel.valid, true);
+    assert.equal(validReel.kind, "reel");
+
+    // SSRF / non-Instagram rejection
+    const ssrfAttempt = normalizeInstagramPublicUrl("http://127.0.0.1/p/abc");
+    assert.equal(ssrfAttempt.valid, false);
+
+    // Invalid path
+    const invalidAudit = buildUnauthenticatedRetrievalAudit(
+      "https://www.instagram.com/accounts/login/"
+    );
+    assert.equal(invalidAudit.retrievalStatus, "invalid_url");
+    assert.equal(invalidAudit.providerStatus, "unavailable");
+
+    // Private / 404 post
+    const privateAudit = buildUnauthenticatedRetrievalAudit(
+      "https://www.instagram.com/p/PrivatePost99/",
+      { httpStatus: 404 }
+    );
+    assert.equal(privateAudit.retrievalStatus, "private_or_not_found");
+    assert.equal(privateAudit.fetchedCount, 0);
+
+    // Incomplete / platform-blocked post where IG displays 133 comments in metadata but exposes 0 unauthenticated
+    const incompleteAudit = buildUnauthenticatedRetrievalAudit(
+      "https://www.instagram.com/p/Dfri6pnkjTP/",
+      { httpStatus: 200, displayedCommentCount: 133, loginWallDetected: true }
+    );
+    assert.equal(incompleteAudit.providerStatus, "unavailable");
+    assert.equal(incompleteAudit.retrievalStatus, "partial_unavailable");
+    assert.equal(incompleteAudit.isPartial, true);
+    assert.equal(incompleteAudit.fetchedCount, 0);
+    assert.equal(incompleteAudit.paginationStatus, "unavailable");
+
+    // Zero comments reported
+    const zeroAudit = buildUnauthenticatedRetrievalAudit(
+      "https://www.instagram.com/reel/DHKKd7LT7Ax/",
+      { httpStatus: 200, displayedCommentCount: 0 }
+    );
+    assert.equal(zeroAudit.retrievalStatus, "zero_comments_accessible");
+    assert.equal(zeroAudit.isPartial, false);
   });
 });

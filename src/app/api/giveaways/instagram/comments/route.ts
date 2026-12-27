@@ -6,6 +6,7 @@ import {
   isMetaTokenExpired as isTokenExpired,
   resolveInstagramAccountFromToken,
 } from "@/lib/instagram-oauth";
+import { buildUnauthenticatedRetrievalAudit } from "@/lib/instagram-public-poc";
 import { extractInstagramShortcode } from "@/lib/utils";
 import type { GiveawayComment } from "@/lib/types";
 import {
@@ -186,10 +187,17 @@ export async function POST(request: Request) {
     const status = getIntegrationStatus();
 
     if (!accessToken) {
+      const retrievalAudit = rawUrl
+        ? buildUnauthenticatedRetrievalAudit(rawUrl, {
+            loginWallDetected: true,
+          })
+        : undefined;
+
       if (!status.metaInstagram) {
         return NextResponse.json({
           configured: false,
           shortcode,
+          retrievalAudit,
           message:
             "Instagram OAuth credentials are not configured on this server. Add INSTAGRAM_APP_ID + INSTAGRAM_APP_SECRET (or META_APP_ID + META_APP_SECRET), paste a Meta Graph API Access Token, or paste comments below.",
         });
@@ -199,6 +207,7 @@ export async function POST(request: Request) {
         configured: true,
         needsOAuth: true,
         shortcode,
+        retrievalAudit,
         message:
           "Connect your Instagram Professional (Creator/Business) account via OAuth or paste an Access Token to pull live comments from this link.",
       });
