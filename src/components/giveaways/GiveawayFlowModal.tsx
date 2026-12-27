@@ -98,6 +98,27 @@ const ACCENT_PALETTE = [
   "#F59E0B",
 ];
 
+// Deterministic hash & Fisher-Yates shuffle seeded per drawId so contenders never put Winner #1 at index 0
+function fnv1aHash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shuffleWithSeed<T>(items: T[], seed: string): T[] {
+  const arr = [...items];
+  let s = fnv1aHash(seed) || 1;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 // Deterministic radial plot coordinates so participant IDs plot cleanly without overlap jitter
 function computeRadialPlotPosition(index: number, total: number) {
   const safeTotal = Math.max(1, Math.min(total, 24));
@@ -442,29 +463,10 @@ export function GiveawayFlowModal({
         return;
       }
 
-      const drawnName = data.draw?.winners?.[0]?.username;
-      const wheelPool = buildWheelDisplaySlices(
-        filteredComments.map((c) => c.username),
-        40
-      );
-      let targetIdx = drawnName
-        ? wheelPool.findIndex((u) => u.toLowerCase() === drawnName.toLowerCase())
-        : 0;
-      if (targetIdx < 0) targetIdx = 0;
-      const sliceDeg = 360 / Math.max(1, wheelPool.length);
-      const centerAngle = targetIdx * sliceDeg + sliceDeg / 2;
-
       setDrawResult(data.draw);
       setCountdownLeft(durationSec);
       setRevealedCount(pickOneByOne ? 1 : data.draw.winners.length);
       setStage("revealing");
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setWheelRotation(
-            (prev) => prev - (prev % 360) + 360 * 5 + (360 - centerAngle)
-          );
-        });
-      });
     } finally {
       setSubmitting(false);
     }
@@ -517,20 +519,86 @@ export function GiveawayFlowModal({
     () =>
       buildWheelDisplaySlices(
         filteredComments.map((c) => c.username),
-        40
+        40,
+        drawResult?.winners?.map((w) => w.username) || []
       ),
-    [filteredComments]
+    [filteredComments, drawResult]
   );
 
+  // Spin the wheel ONLY after PrizeWheel mounts in stage="revealing" so CSS rotation animates smoothly onto the true winner slice
+  const lastSpunDrawIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (stage !== "revealing" || animationMode !== "wheel" || !drawResult) {
+      if (stage !== "revealing") lastSpunDrawIdRef.current = null;
+      return;
+    }
+    if (lastSpunDrawIdRef.current === drawResult.id) return;
+    lastSpunDrawIdRef.current = drawResult.id;
+
+    const drawnName = drawResult.winners?.[0]?.username;
+    const targetIdx = drawnName
+      ? wheelSlices.findIndex(
+          (u) => u.toLowerCase() === drawnName.trim().toLowerCase()
+        )
+      : 0;
+    const safeIdx = targetIdx >= 0 ? targetIdx : 0;
+    const sliceDeg = 360 / Math.max(1, wheelSlices.length);
+    const centerAngle = safeIdx * sliceDeg + sliceDeg / 2;
+
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setWheelRotation(
+          (prev) => prev - (prev % 360) + 360 * 5 + (360 - centerAngle)
+        );
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [stage, animationMode, drawResult, wheelSlices]);
+
+  const winnerNamesList = React.useMemo(
+    () => (drawResult?.winners || []).map((w) => w.username),
+    [drawResult]
+  );
+
+  const winnerNameSet = React.useMemo(
+    () => new Set(winnerNamesList.map((w) => w.trim().toLowerCase())),
+    [winnerNamesList]
+  );
+
+  // Truly shuffled contenders so winner(s) appear in random slots (never fixed at index 0!)
   const raceContenders = React.useMemo(() => {
-    const winName = drawResult?.winners?.[0]?.username || spinningCandidate || "@Winner";
-    const others = filteredComments
-      .map((c) => c.username)
-      .filter((u) => u.toLowerCase() !== winName.toLowerCase());
-    const pool = [winName, ...others];
-    if (displayLimit === "all") return pool;
-    return pool.slice(0, displayLimit);
-  }, [drawResult, filteredComments, spinningCandidate, displayLimit]);
+    const seed = drawResult?.id || "preview-shuffle";
+    const allNames = filteredComments.map((c) => c.username);
+    const shuffledAll = shuffleWithSeed(allNames, seed);
+
+    if (displayLimit === "all" || shuffledAll.length <= displayLimit) {
+      return shuffledAll;
+    }
+
+    const selected = shuffledAll.slice(0, displayLimit);
+    const presentSet = new Set(selected.map((n) => n.trim().toLowerCase()));
+    let replaceIdx = selected.length - 1;
+    for (const wName of winnerNamesList) {
+      const norm = wName.trim().toLowerCase();
+      if (presentSet.has(norm)) continue;
+      while (
+        replaceIdx > 0 &&
+        winnerNameSet.has(selected[replaceIdx].trim().toLowerCase())
+      ) {
+        replaceIdx -= 1;
+      }
+      if (replaceIdx >= 0) {
+        selected[replaceIdx] = wName;
+        presentSet.add(norm);
+        replaceIdx -= 1;
+      }
+    }
+    return shuffleWithSeed(selected, `${seed}-capped`);
+  }, [drawResult, filteredComments, displayLimit, winnerNamesList, winnerNameSet]);
 
   const progressRatio =
     durationSec > 0
@@ -1257,27 +1325,42 @@ export function GiveawayFlowModal({
                     </div>
                   )}
 
-                  {animationMode === "spinning" && (
-                    <div
-                      className="w-full max-w-md space-y-2 rounded-2xl border-2 bg-[#080A12] p-6 shadow-[0_0_32px_-8px_rgba(0,229,255,0.45)]"
-                      style={{ borderColor: accentColor }}
-                    >
-                      <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
-                        🎰 High-Speed Slot Reel · {countdownLeft}s
-                      </p>
-                      <div className="space-y-1.5 rounded-xl border border-[#232D4B] bg-[#111827] p-3">
-                        <p className="truncate text-xs text-[#A5AEC8]/55">
-                          {raceContenders[1] || "@contender"}
+                  {animationMode === "spinning" && (() => {
+                    const spinIdx = Math.max(
+                      0,
+                      raceContenders.findIndex((n) => n === spinningCandidate)
+                    );
+                    const prevCand =
+                      raceContenders[
+                        (spinIdx - 1 + Math.max(1, raceContenders.length)) %
+                          Math.max(1, raceContenders.length)
+                      ] || "@contender";
+                    const nextCand =
+                      raceContenders[
+                        (spinIdx + 1) % Math.max(1, raceContenders.length)
+                      ] || "@challenger";
+                    return (
+                      <div
+                        className="w-full max-w-md space-y-2 rounded-2xl border-2 bg-[#080A12] p-6 shadow-[0_0_32px_-8px_rgba(0,229,255,0.45)]"
+                        style={{ borderColor: accentColor }}
+                      >
+                        <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
+                          🎰 High-Speed Slot Reel · {countdownLeft}s
                         </p>
-                        <p className="font-display truncate rounded-lg border border-[#00E5FF]/50 bg-[#080A12] py-2.5 text-2xl font-bold text-[#F8FAFC]">
-                          {spinningCandidate || "Shuffling..."}
-                        </p>
-                        <p className="truncate text-xs text-[#A5AEC8]/55">
-                          {raceContenders[2] || "@challenger"}
-                        </p>
+                        <div className="space-y-1.5 rounded-xl border border-[#232D4B] bg-[#111827] p-3">
+                          <p className="truncate text-xs text-[#A5AEC8]/55">
+                            {prevCand}
+                          </p>
+                          <p className="font-display truncate rounded-lg border border-[#00E5FF]/50 bg-[#080A12] py-2.5 text-2xl font-bold text-[#F8FAFC]">
+                            {spinningCandidate || "Shuffling..."}
+                          </p>
+                          <p className="truncate text-xs text-[#A5AEC8]/55">
+                            {nextCand}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {animationMode === "wheel" && (
                     <PrizeWheel
@@ -1341,7 +1424,7 @@ export function GiveawayFlowModal({
                     <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5 text-left">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
-                          🏁 Cyber Nitro Sprint ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
+                          🏁 Nitro Sprint ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
                         </p>
                         <div className="flex items-center gap-1 text-[10px]">
                           {([12, 25, 50, "all"] as const).map((lim) => (
@@ -1362,11 +1445,13 @@ export function GiveawayFlowModal({
                       </div>
                       <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1.5">
                         {raceContenders.map((name, idx) => {
-                          const offset = ((idx * 17) % 35);
-                          const lanePct =
-                            idx === 0
-                              ? Math.round(14 + progressRatio * 84)
-                              : Math.round(8 + progressRatio * (42 + offset));
+                          const isWinner = winnerNameSet.has(name.trim().toLowerCase());
+                          const seedVal = fnv1aHash(`${drawResult?.id || "r"}:${name}:${idx}`);
+                          const finishMax = 44 + (seedVal % 40);
+                          // Winner accelerates cleanly late so the lead isn't obvious from frame 1
+                          const lanePct = isWinner
+                            ? Math.round(12 + Math.pow(progressRatio, 1.15) * 86)
+                            : Math.round(10 + Math.sqrt(progressRatio) * finishMax);
                           return (
                             <div key={`${name}-${idx}`} className="space-y-1">
                               <div className="flex justify-between text-[11px]">
@@ -1382,7 +1467,7 @@ export function GiveawayFlowModal({
                               </div>
                               <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#111827]">
                                 <div
-                                  className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#00E5FF] to-[#FF3CAC] transition-all duration-700"
+                                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#0EA5E9] to-[#F59E0B] transition-all duration-700"
                                   style={{ width: `${lanePct}%` }}
                                 />
                               </div>
@@ -1393,53 +1478,61 @@ export function GiveawayFlowModal({
                     </div>
                   )}
 
-                  {animationMode === "knockout" && (
-                    <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
-                          ⚡ Arena Elimination ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
-                        </p>
-                        <div className="flex items-center gap-1 text-[10px]">
-                          {([12, 25, 50, "all"] as const).map((lim) => (
-                            <button
-                              key={`ko-${String(lim)}`}
-                              type="button"
-                              onClick={() => setDisplayLimit(lim)}
-                              className={`rounded px-2 py-0.5 font-semibold uppercase ${
-                                displayLimit === lim
-                                  ? "bg-[#FF3CAC] text-white"
-                                  : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
-                              }`}
-                            >
-                              {lim === "all" ? `All (${filteredComments.length})` : lim}
-                            </button>
-                          ))}
+                  {animationMode === "knockout" && (() => {
+                    const itemsWithState = raceContenders.map((name, idx) => {
+                      const isWinner = winnerNameSet.has(name.trim().toLowerCase());
+                      const h = fnv1aHash(`${drawResult?.id || "ko"}:${name}:${idx}`);
+                      const waveThreshold = 0.1 + ((h % 800) / 1000); // randomized elimination wave [0.10..0.90)
+                      const eliminated = !isWinner && progressRatio > waveThreshold;
+                      return { name, idx, isWinner, eliminated };
+                    });
+                    const aliveCount = itemsWithState.filter((x) => !x.eliminated).length;
+                    const knockedOutCount = itemsWithState.length - aliveCount;
+                    return (
+                      <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-ui text-xs font-bold tracking-wider text-[#F59E0B] uppercase">
+                            ⚡ Knockout Survival · {aliveCount} Left / {knockedOutCount} Out · {countdownLeft}s
+                          </p>
+                          <div className="flex items-center gap-1 text-[10px]">
+                            {([12, 25, 50, "all"] as const).map((lim) => (
+                              <button
+                                key={`ko-${String(lim)}`}
+                                type="button"
+                                onClick={() => setDisplayLimit(lim)}
+                                className={`rounded px-2 py-0.5 font-semibold uppercase ${
+                                  displayLimit === lim
+                                    ? "bg-[#F59E0B] text-[#0B0E14]"
+                                    : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
+                                }`}
+                              >
+                                {lim === "all" ? `All (${filteredComments.length})` : lim}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex max-h-72 flex-wrap justify-center gap-2 overflow-y-auto pr-1">
+                          {itemsWithState.map(({ name, idx, isWinner, eliminated }) => {
+                            const finalSurvivorGlow = !eliminated && isWinner && countdownLeft <= 1;
+                            return (
+                              <span
+                                key={`${name}-${idx}`}
+                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
+                                  eliminated
+                                    ? "scale-95 border-red-500/25 bg-red-950/25 text-red-300/35 line-through"
+                                    : finalSurvivorGlow
+                                    ? "scale-105 border-[#F59E0B] bg-[#F59E0B]/20 text-[#FEF3C7] shadow-[0_0_20px_-4px_rgba(245,158,11,0.7)]"
+                                    : "border-[#0EA5E9]/50 bg-[#12161F] text-[#F4F6FB]"
+                                }`}
+                              >
+                                {name}
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
-                      <div className="flex max-h-72 flex-wrap justify-center gap-2 overflow-y-auto pr-1">
-                        {raceContenders.map((name, idx) => {
-                          const waveThreshold =
-                            raceContenders.length > 1
-                              ? (idx / raceContenders.length) * 0.9
-                              : 1;
-                          const eliminated =
-                            idx > 0 && progressRatio > waveThreshold;
-                          return (
-                            <span
-                              key={`${name}-${idx}`}
-                              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
-                                eliminated
-                                  ? "border-red-500/30 bg-red-950/30 text-red-300/40 line-through"
-                                  : "border-[#00E5FF]/60 bg-[#111827] text-[#F8FAFC] shadow-[0_0_16px_-6px_rgba(0,229,255,0.65)]"
-                              }`}
-                            >
-                              {name}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   <p className="mt-5 text-xs text-[#A5AEC8]">
                     Sampling cryptographically from {filteredComments.length} plotted

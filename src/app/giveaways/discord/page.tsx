@@ -152,6 +152,7 @@ export default function DiscordGiveawayPage() {
   const [wheelSpinning, setWheelSpinning] = React.useState(false);
   const [autoRemoveWheel, setAutoRemoveWheel] = React.useState(true);
   const [wheelWinner, setWheelWinner] = React.useState<string | null>(null);
+  const [pendingDiscordWinner, setPendingDiscordWinner] = React.useState<string | null>(null);
 
   // Squads state
   const [teamCount, setTeamCount] = React.useState(2);
@@ -426,6 +427,7 @@ export default function DiscordGiveawayPage() {
 
     setWheelSpinning(true);
     setWheelWinner(null);
+    setPendingDiscordWinner(null);
     try {
       const res = await fetch("/api/random-tools", {
         method: "POST",
@@ -438,18 +440,16 @@ export default function DiscordGiveawayPage() {
         setWheelSpinning(false);
         return;
       }
-      const display = buildWheelDisplaySlices(names, 40);
-      const dispIdx =
-        names.length <= 40
-          ? chosen.index
-          : Math.min(
-              display.length - 1,
-              Math.floor((chosen.index * display.length) / names.length)
-            );
+      const display = buildWheelDisplaySlices(names, 40, [chosen.value]);
+      const foundIdx = display.findIndex(
+        (v) => v.trim().toLowerCase() === chosen.value.trim().toLowerCase()
+      );
+      const dispIdx = foundIdx >= 0 ? foundIdx : Math.min(display.length - 1, chosen.index);
       const sliceAngle = 360 / Math.max(1, display.length);
       const centerAngle = dispIdx * sliceAngle + sliceAngle / 2;
       const finalRot =
         wheelRotation - (wheelRotation % 360) + 360 * 5 + (360 - centerAngle);
+      setPendingDiscordWinner(chosen.value);
       setWheelRotation(finalRot);
 
       setTimeout(() => {
@@ -869,6 +869,7 @@ export default function DiscordGiveawayPage() {
                 spinning={wheelSpinning}
                 transitionDurationSec={3.2}
                 size="md"
+                guaranteedWinners={pendingDiscordWinner ? [pendingDiscordWinner] : undefined}
               />
 
               {wheelWinner && (

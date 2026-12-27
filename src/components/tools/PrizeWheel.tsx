@@ -2,7 +2,10 @@
 
 import React from "react";
 import { Disc3 } from "lucide-react";
+import { buildWheelDisplaySlices } from "@/lib/rng";
 import { cn } from "@/lib/utils";
+
+export { buildWheelDisplaySlices };
 
 interface SlicePaletteItem {
   fill: string;
@@ -69,20 +72,8 @@ export interface PrizeWheelProps {
   spinning?: boolean;
   size?: "md" | "lg";
   centerLabel?: string;
+  guaranteedWinners?: string[];
   className?: string;
-}
-
-export function buildWheelDisplaySlices(
-  items: string[],
-  maxSlices = 40
-): string[] {
-  if (items.length <= maxSlices) return items;
-  const out: string[] = [];
-  const step = items.length / maxSlices;
-  for (let i = 0; i < maxSlices; i++) {
-    out.push(items[Math.floor(i * step)]);
-  }
-  return out;
 }
 
 export function PrizeWheel({
@@ -92,11 +83,12 @@ export function PrizeWheel({
   spinning = true,
   size = "lg",
   centerLabel,
+  guaranteedWinners,
   className,
 }: PrizeWheelProps) {
   const displayItems = React.useMemo(
-    () => buildWheelDisplaySlices(items, 40),
-    [items]
+    () => buildWheelDisplaySlices(items, 40, guaranteedWinners),
+    [items, guaranteedWinners]
   );
 
   const count = displayItems.length;

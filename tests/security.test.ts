@@ -21,7 +21,7 @@ import {
 import { runProtectedDraw } from "../src/lib/security/winner-protection";
 import { syncSupabaseUserToStore } from "../src/lib/supabase/sync-user";
 import { buildCsvDocument } from "../src/lib/csv";
-import { executeSecureDraw } from "../src/lib/rng";
+import { buildWheelDisplaySlices, executeSecureDraw } from "../src/lib/rng";
 import {
   extractFacebookPostId,
   extractInstagramShortcode,
@@ -887,5 +887,36 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
 
     assert.equal(out.draw.eligibleCount, 1);
     assert.equal(out.draw.winners[0].username, "@LiveWinnerOne");
+  });
+
+  it("23. Secure draw selects varied winners across the pool (never stuck on index 0) and wheel slices always retain drawn winners", () => {
+    const participants = Array.from({ length: 12 }, (_, idx) => ({
+      id: `p-${idx}`,
+      username: `@Player_${idx}`,
+      commentText: "GG count me in",
+      commentedAt: "2026-12-01T12:00:00.000Z",
+    }));
+
+    const pickedWinners = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const res = executeSecureDraw({
+        participants,
+        winnerCount: 1,
+        deduplicateUsers: true,
+      });
+      pickedWinners.add(res.winners[0].username);
+    }
+    // Over 30 draws of 12 players, multiple non-first players must win
+    assert.ok(pickedWinners.size >= 4);
+
+    // Wheel with 80 participants capped to 40 slices must still retain a skipped odd-index winner
+    const eightyNames = Array.from({ length: 80 }, (_, idx) => `@User_${idx}`);
+    const guaranteed = "@User_3"; // Index 3 is skipped by floor(i * 2) striding
+    const slices = buildWheelDisplaySlices(eightyNames, 40, [guaranteed]);
+    assert.equal(slices.length, 40);
+    assert.ok(
+      slices.includes(guaranteed),
+      "Drawn winner must remain present in 40-slice wheel so pointer never falls back to index 0"
+    );
   });
 });

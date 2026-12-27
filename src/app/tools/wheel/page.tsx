@@ -36,6 +36,7 @@ export default function LuckyWheelPage() {
   const [rotation, setRotation] = React.useState(0);
   const [spinning, setSpinning] = React.useState(false);
   const [winner, setWinner] = React.useState<string | null>(null);
+  const [pendingWheelWinner, setPendingWheelWinner] = React.useState<string | null>(null);
   const [autoRemoveWinner, setAutoRemoveWinner] = React.useState(true);
   const [eliminated, setEliminated] = React.useState<EliminatedEntry[]>([]);
   const timersRef = React.useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -141,6 +142,7 @@ export default function LuckyWheelPage() {
 
     setSpinning(true);
     setWinner(null);
+    setPendingWheelWinner(null);
 
     try {
       const snapshotItems = [...items];
@@ -156,22 +158,18 @@ export default function LuckyWheelPage() {
         return;
       }
 
-      const displayItems = buildWheelDisplaySlices(snapshotItems, 40);
-      const displayIdx =
-        snapshotItems.length <= 40
-          ? chosen.index
-          : Math.min(
-              displayItems.length - 1,
-              Math.floor(
-                (chosen.index * displayItems.length) / snapshotItems.length
-              )
-            );
+      const displayItems = buildWheelDisplaySlices(snapshotItems, 40, [chosen.value]);
+      const foundIdx = displayItems.findIndex(
+        (v) => v.trim().toLowerCase() === chosen.value.trim().toLowerCase()
+      );
+      const displayIdx = foundIdx >= 0 ? foundIdx : Math.min(displayItems.length - 1, chosen.index);
       const sliceAngle = 360 / Math.max(1, displayItems.length);
       const targetCenterAngle = displayIdx * sliceAngle + sliceAngle / 2;
       const extraSpins = 360 * 6;
       const finalRotation =
         rotation - (rotation % 360) + extraSpins + (360 - targetCenterAngle);
 
+      setPendingWheelWinner(chosen.value);
       setRotation(finalRotation);
 
       const spinEndTimer = setTimeout(() => {
@@ -244,6 +242,7 @@ export default function LuckyWheelPage() {
             spinning={spinning}
             transitionDurationSec={3.6}
             size="lg"
+            guaranteedWinners={pendingWheelWinner ? [pendingWheelWinner] : undefined}
           />
 
           <div className="mt-8 w-full max-w-md text-center">

@@ -218,3 +218,46 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     drawnAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Downsamples large participant lists to at most `maxSlices` wheel wedges while
+ * guaranteeing every drawn winner remains present on a wedge (never falling back to slice 0).
+ */
+export function buildWheelDisplaySlices(
+  items: string[],
+  maxSlices = 40,
+  guaranteedWinners: string[] = []
+): string[] {
+  if (items.length <= maxSlices) return items;
+  const out: string[] = [];
+  const step = items.length / maxSlices;
+  for (let i = 0; i < maxSlices; i++) {
+    out.push(items[Math.floor(i * step)]);
+  }
+
+  const presentLower = new Set(out.map((s) => s.trim().toLowerCase()));
+  const guaranteedLower = new Set(
+    guaranteedWinners.map((w) => w.trim().toLowerCase()).filter(Boolean)
+  );
+  let insertCursor = Math.max(1, Math.floor(out.length / 3));
+  for (const winnerName of guaranteedWinners) {
+    const clean = winnerName.trim();
+    if (!clean) continue;
+    const norm = clean.toLowerCase();
+    if (presentLower.has(norm)) continue;
+    let attempts = 0;
+    while (
+      attempts < out.length &&
+      guaranteedLower.has(out[insertCursor % out.length].trim().toLowerCase())
+    ) {
+      insertCursor += 1;
+      attempts += 1;
+    }
+    const targetPos = insertCursor % out.length;
+    out[targetPos] = clean;
+    presentLower.add(norm);
+    insertCursor += 7;
+  }
+
+  return out;
+}
