@@ -177,3 +177,170 @@ export function buildUnauthenticatedRetrievalAudit(
     checkedAt,
   };
 }
+
+export interface PublicInstagramCommentItem {
+  commentId: string;
+  username: string;
+  commentText: string;
+  commentedAt: string | null;
+}
+
+export interface PublicInstagramProbeResult {
+  ok: boolean;
+  retrieved: boolean;
+  httpStatus: number | null;
+  fetchedCount: number;
+  comments: PublicInstagramCommentItem[];
+  retrievalStatus: PublicRetrievalStatus;
+  error: string | null;
+  audit: InstagramRetrievalAudit;
+}
+
+/**
+ * Extracts publicly declared total comment count from HTML OpenGraph summary metadata
+ * (e.g. "115 likes, 133 comments - username..."). Does not read or scrape private endpoints.
+ */
+export function parseOpenGraphCommentCount(html: string): number | null {
+  const ogMatch =
+    html.match(/property=["']og:description["'][^>]*content=["']([^"']*)["']/i) ||
+    html.match(/content=["']([^"']*)["'][^>]*property=["']og:description["']/i) ||
+    html.match(/name=["']description["'][^>]*content=["']([^"']*)["']/i);
+  if (!ogMatch?.[1]) return null;
+  const countMatch = ogMatch[1].match(/([\d,]+)\s+comments?\b/i);
+  if (!countMatch?.[1]) return null;
+  const parsed = Number(countMatch[1].replace(/,/g, ""));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Standalone Proof-of-Concept: checks whether real comments from a public Instagram Post/Reel URL
+ * are accessible over an unauthenticated public HTTP GET (no login, no cookies, no private endpoints).
+ */
+export async function probeUnauthenticatedInstagramPost(
+  rawUrl: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<PublicInstagramProbeResult> {
+  const norm = normalizeInstagramPublicUrl(rawUrl);
+  if (!norm.valid || !norm.normalizedUrl) {
+    const audit = buildUnauthenticatedRetrievalAudit(rawUrl);
+    return {
+      ok: false,
+      retrieved: false,
+      httpStatus: null,
+      fetchedCount: 0,
+      comments: [],
+      retrievalStatus: audit.retrievalStatus,
+      error: audit.failureReason,
+      audit,
+    };
+  }
+
+  let res: Response;
+  try {
+    res = await fetchImpl(norm.normalizedUrl, {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        Accept: "text/html,application/xhtml+xml",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+  } catch (err) {
+    const msg =
+      err instanceof Error
+        ? `Network error checking Instagram URL: ${err.message}`
+        : "Network error checking Instagram URL.";
+    const audit = buildUnauthenticatedRetrievalAudit(rawUrl, {
+      loginWallDetected: false,
+    });
+    return {
+      ok: false,
+      retrieved: false,
+      httpStatus: null,
+      fetchedCount: 0,
+      comments: [],
+      retrievalStatus: "blocked_unauthenticated",
+      error: msg,
+      audit: { ...audit, failureReason: msg },
+    };
+  }
+
+  const locationHeader = res.headers.get("location") || "";
+  if (
+    res.status >= 300 &&
+    res.status < 400 &&
+    locationHeader.includes("accounts/login")
+  ) {
+    const msg = `Instagram redirected anonymous request (HTTP ${res.status}) to ${locationHeader} (login required).`;
+    const audit = buildUnauthenticatedRetrievalAudit(rawUrl, {
+      httpStatus: res.status,
+      loginWallDetected: true,
+    });
+    return {
+      ok: false,
+      retrieved: false,
+      httpStatus: res.status,
+      fetchedCount: 0,
+      comments: [],
+      retrievalStatus: "blocked_unauthenticated",
+      error: msg,
+      audit: { ...audit, failureReason: msg },
+    };
+  }
+
+  if (res.status === 401 || res.status === 403 || res.status === 429) {
+    const msg = `Instagram blocked unauthenticated access with HTTP ${res.status} (${res.status === 429 ? "rate limited" : "authentication required"}).`;
+    const audit = buildUnauthenticatedRetrievalAudit(rawUrl, {
+      httpStatus: res.status,
+      loginWallDetected: true,
+    });
+    return {
+      ok: false,
+      retrieved: false,
+      httpStatus: res.status,
+      fetchedCount: 0,
+      comments: [],
+      retrievalStatus: "blocked_unauthenticated",
+      error: msg,
+      audit: { ...audit, failureReason: msg },
+    };
+  }
+
+  if (res.status === 404 || res.status === 410) {
+    const audit = buildUnauthenticatedRetrievalAudit(rawUrl, {
+      httpStatus: res.status,
+    });
+    return {
+      ok: false,
+      retrieved: false,
+      httpStatus: res.status,
+      fetchedCount: 0,
+      comments: [],
+      retrievalStatus: audit.retrievalStatus,
+      error: audit.failureReason,
+      audit,
+    };
+  }
+
+  const html = await res.text().catch(() => "");
+  const displayedCommentCount = parseOpenGraphCommentCount(html);
+  const loginWallDetected = html.includes("accounts/login");
+
+  const audit = buildUnauthenticatedRetrievalAudit(rawUrl, {
+    httpStatus: res.status,
+    displayedCommentCount,
+    loginWallDetected,
+  });
+
+  return {
+    ok: false,
+    retrieved: false,
+    httpStatus: res.status,
+    fetchedCount: 0,
+    comments: [],
+    retrievalStatus: audit.retrievalStatus,
+    error: audit.failureReason,
+    audit,
+  };
+}

@@ -26,6 +26,7 @@ import { extractIgAccountIdFromDebugScopes } from "../src/lib/instagram-oauth";
 import {
   buildUnauthenticatedRetrievalAudit,
   normalizeInstagramPublicUrl,
+  probeUnauthenticatedInstagramPost,
 } from "../src/lib/instagram-public-poc";
 import {
   extractFacebookPostId,
@@ -989,5 +990,56 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     );
     assert.equal(zeroAudit.retrievalStatus, "zero_comments_accessible");
     assert.equal(zeroAudit.isPartial, false);
+  });
+
+  it("26. Live unauthenticated POC probe handles invalid URLs, login redirects, 404/429 blocks, and OG metadata mismatch without faking comments", async () => {
+    // 1. Invalid / SSRF URL never performs network fetch
+    let fetchCalled = false;
+    const badRes = await probeUnauthenticatedInstagramPost(
+      "http://localhost:8080/p/fake",
+      async () => {
+        fetchCalled = true;
+        return new Response("");
+      }
+    );
+    assert.equal(fetchCalled, false);
+    assert.equal(badRes.ok, false);
+    assert.equal(badRes.retrievalStatus, "invalid_url");
+
+    // 2. Login-wall redirect (302 -> accounts/login)
+    const redirectRes = await probeUnauthenticatedInstagramPost(
+      "https://www.instagram.com/p/Dfri6pnkjTP/",
+      async () =>
+        new Response("", {
+          status: 302,
+          headers: { location: "https://www.instagram.com/accounts/login/" },
+        })
+    );
+    assert.equal(redirectRes.retrieved, false);
+    assert.equal(redirectRes.fetchedCount, 0);
+    assert.equal(redirectRes.retrievalStatus, "blocked_unauthenticated");
+    assert.ok(redirectRes.error?.includes("accounts/login"));
+
+    // 3. HTTP 429 rate-limited response
+    const rateRes = await probeUnauthenticatedInstagramPost(
+      "https://www.instagram.com/reel/DHKKd7LT7Ax/",
+      async () => new Response("Rate limited", { status: 429 })
+    );
+    assert.equal(rateRes.httpStatus, 429);
+    assert.equal(rateRes.retrievalStatus, "blocked_unauthenticated");
+    assert.deepEqual(rateRes.comments, []);
+
+    // 4. HTTP 200 page exposing OG metadata ("115 likes, 133 comments") without comment array
+    const ogHtml =
+      '<html><head><meta property="og:description" content="115 likes, 133 comments - osm_rohit143s" /></head><body><a href="/accounts/login/">Log in</a></body></html>';
+    const partialRes = await probeUnauthenticatedInstagramPost(
+      "https://www.instagram.com/p/Dfri6pnkjTP/",
+      async () => new Response(ogHtml, { status: 200 })
+    );
+    assert.equal(partialRes.retrieved, false);
+    assert.equal(partialRes.fetchedCount, 0);
+    assert.equal(partialRes.audit.displayedCommentCount, 133);
+    assert.equal(partialRes.audit.isPartial, true);
+    assert.equal(partialRes.retrievalStatus, "partial_unavailable");
   });
 });
