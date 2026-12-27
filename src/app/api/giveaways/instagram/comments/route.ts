@@ -52,14 +52,23 @@ export async function GET() {
   const redirectUri =
     process.env.META_REDIRECT_URI ||
     `${status.appUrl}/api/auth/instagram/callback`;
+  const metaConfigId = process.env.META_LOGIN_CONFIG_ID?.trim();
 
   const fbAuthUrl =
     process.env.META_APP_ID && process.env.META_APP_SECRET
-      ? `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(
-        process.env.META_APP_ID
-      )}&redirect_uri=${encodeURIComponent(
-        redirectUri
-      )}&scope=instagram_basic,instagram_manage_comments,pages_show_list&response_type=code`
+      ? metaConfigId
+        ? `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(
+            process.env.META_APP_ID
+          )}&config_id=${encodeURIComponent(
+            metaConfigId
+          )}&display=popup&override_default_response_type=true&redirect_uri=${encodeURIComponent(
+            redirectUri
+          )}&response_type=code`
+        : `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(
+            process.env.META_APP_ID
+          )}&redirect_uri=${encodeURIComponent(
+            redirectUri
+          )}&scope=instagram_basic,instagram_manage_comments,pages_show_list&response_type=code`
       : null;
 
   const igAppId = process.env.INSTAGRAM_APP_ID;
