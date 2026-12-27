@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { fetchWithRetry } from "./http-retry";
 
 export interface ResolvedInstagramAccount {
@@ -6,7 +7,27 @@ export interface ResolvedInstagramAccount {
   graphHost: "facebook" | "instagram";
   graphBase: string;
   mediaEdge: string;
-  source: "page" | "unified_debug_token" | "business_owned" | "instagram_login";
+  source:
+    | "page"
+    | "assigned_instagram"
+    | "client_business"
+    | "unified_debug_token"
+    | "business_owned"
+    | "instagram_login";
+}
+
+function buildAppSecretProof(accessToken: string): string | null {
+  const secret = process.env.META_APP_SECRET;
+  if (!secret || !accessToken) return null;
+  return createHmac("sha256", secret).update(accessToken).digest("hex");
+}
+
+function withFbAuth(url: string, accessToken: string): string {
+  const sep = url.includes("?") ? "&" : "?";
+  const proof = buildAppSecretProof(accessToken);
+  return `${url}${sep}access_token=${encodeURIComponent(accessToken)}${
+    proof ? `&appsecret_proof=${encodeURIComponent(proof)}` : ""
+  }`;
 }
 
 export function isMetaTokenExpired(
@@ -80,11 +101,12 @@ export async function resolveInstagramAccountFromToken(
     }
   }
 
-  // Try Facebook Graph API flows (Classic Page Link + Meta Unified Login)
+  // Try Facebook Graph API flows (Classic Page Link + Meta Unified Login System-User)
   const pagesRes = await fetchWithRetry(
-    `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(
+    withFbAuth(
+      "https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}",
       accessToken
-    )}`
+    )
   );
   const pagesData = await pagesRes.json().catch(() => null);
   if (isMetaTokenExpired(pagesRes.status, pagesData)) {
@@ -112,7 +134,72 @@ export async function resolveInstagramAccountFromToken(
     };
   }
 
-  // Meta Unified Login (config_id) selects Instagram Account IDs directly in granular_scopes[].target_ids
+  // Unified Login System-User edge: `/me/assigned_instagram_accounts`
+  const assignedRes = await fetchWithRetry(
+    withFbAuth(
+      "https://graph.facebook.com/v21.0/me/assigned_instagram_accounts?fields=id,username",
+      accessToken
+    )
+  );
+  const assignedData = await assignedRes.json().catch(() => null);
+  const assignedIg =
+    assignedRes.ok && Array.isArray(assignedData?.data)
+      ? (assignedData.data[0] as { id?: string; username?: string } | undefined)
+      : undefined;
+
+  if (assignedIg?.id) {
+    return {
+      account: {
+        id: String(assignedIg.id),
+        username: assignedIg.username ? `@${assignedIg.username}` : undefined,
+        graphHost: "facebook",
+        graphBase: "https://graph.facebook.com/v21.0",
+        mediaEdge: `${encodeURIComponent(assignedIg.id)}/media`,
+        source: "assigned_instagram",
+      },
+    };
+  }
+
+  // Business Integration System User client_business_id edge
+  const meFbRes = await fetchWithRetry(
+    withFbAuth(
+      "https://graph.facebook.com/v21.0/me?fields=id,name,client_business_id",
+      accessToken
+    )
+  );
+  const meFbData = await meFbRes.json().catch(() => null);
+  const clientBizId = meFbData?.client_business_id
+    ? String(meFbData.client_business_id)
+    : null;
+  if (clientBizId) {
+    const bizIgRes = await fetchWithRetry(
+      withFbAuth(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(
+          clientBizId
+        )}/owned_instagram_accounts?fields=id,username`,
+        accessToken
+      )
+    );
+    const bizIgData = await bizIgRes.json().catch(() => null);
+    const bizIg =
+      bizIgRes.ok && Array.isArray(bizIgData?.data)
+        ? (bizIgData.data[0] as { id?: string; username?: string } | undefined)
+        : undefined;
+    if (bizIg?.id) {
+      return {
+        account: {
+          id: String(bizIg.id),
+          username: bizIg.username ? `@${bizIg.username}` : undefined,
+          graphHost: "facebook",
+          graphBase: "https://graph.facebook.com/v21.0",
+          mediaEdge: `${encodeURIComponent(bizIg.id)}/media`,
+          source: "client_business",
+        },
+      };
+    }
+  }
+
+  // Meta Unified Login (config_id) selects Instagram Account IDs in granular_scopes[].target_ids
   const appId = process.env.META_APP_ID;
   const appSecret = process.env.META_APP_SECRET;
   if (appId && appSecret) {
@@ -143,9 +230,12 @@ export async function resolveInstagramAccountFromToken(
 
     if (targetId) {
       const profileRes = await fetchWithRetry(
-        `https://graph.facebook.com/v21.0/${encodeURIComponent(
-          targetId
-        )}?fields=id,username&access_token=${encodeURIComponent(accessToken)}`
+        withFbAuth(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(
+            targetId
+          )}?fields=id,username`,
+          accessToken
+        )
       );
       const profileData = await profileRes.json().catch(() => null);
       return {
@@ -163,9 +253,10 @@ export async function resolveInstagramAccountFromToken(
 
   // Secondary Facebook Business fallback: `/me/businesses`
   const bizRes = await fetchWithRetry(
-    `https://graph.facebook.com/v21.0/me/businesses?fields=id,name,owned_instagram_accounts{id,username},client_instagram_accounts{id,username}&access_token=${encodeURIComponent(
+    withFbAuth(
+      "https://graph.facebook.com/v21.0/me/businesses?fields=id,name,owned_instagram_accounts{id,username},client_instagram_accounts{id,username}",
       accessToken
-    )}`
+    )
   );
   const bizData = await bizRes.json().catch(() => null);
   if (bizRes.ok && Array.isArray(bizData?.data)) {
