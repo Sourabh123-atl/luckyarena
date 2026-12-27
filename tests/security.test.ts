@@ -823,16 +823,14 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(twoSec[1].commentText, "Good luck!");
   });
 
-  it("21. Trending games catalog includes downloadable banners for COC, BGMI, Free Fire, Valorant, COD Mobile, Minecraft, Roblox & Genshin Impact", () => {
+  it("21. Core games catalog includes downloadable banners for COC, BGMI, Brawl Stars, Free Fire, Clash Royale & Valorant", () => {
     const expectedSlugs = [
       "clash-of-clans",
       "bgmi",
+      "brawl-stars",
       "free-fire",
+      "clash-royale",
       "valorant",
-      "cod-mobile",
-      "minecraft",
-      "roblox",
-      "genshin-impact",
     ];
     for (const slug of expectedSlugs) {
       const game = DEFAULT_GAMES.find((g) => g.slug === slug);

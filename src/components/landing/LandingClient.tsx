@@ -308,8 +308,8 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#100F26]/75 via-transparent to-transparent" />
                     <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-lg border border-[#302D55] bg-[#100F26]/85 px-3 py-1 text-[11px] font-semibold text-[#F5F5FF] backdrop-blur-xs">
-                        Clash of Clans · Brawl Stars · Hay Day · Clash Royale
+                      <span className="rounded-lg border border-[#263044] bg-[#0B0E14]/90 px-3 py-1 text-[11px] font-semibold text-[#F4F6FB] backdrop-blur-xs">
+                        Clash of Clans · BGMI · Brawl Stars · Free Fire · Valorant
                       </span>
                       <Link
                         href="/coc"
@@ -394,7 +394,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     Explore More Games
                   </h3>
                   <p className="text-xs text-[#A5A4C4]">
-                    BGMI, Free Fire, Valorant, Minecraft, and admin-configured custom titles
+                    Clash Royale, Valorant, BGMI, Free Fire, and admin-configured custom titles
                   </p>
                 </div>
                 <Link

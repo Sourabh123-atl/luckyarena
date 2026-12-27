@@ -121,19 +121,29 @@ const NAV_GROUPS: NavGroup[] = [
         badge: "Flagship",
       },
       {
+        href: "/tournaments?game=bgmi",
+        label: "BGMI",
+        icon: <Swords className="h-4 w-4" />,
+      },
+      {
         href: "/games/brawl-stars",
         label: "Brawl Stars",
         icon: <Swords className="h-4 w-4" />,
       },
       {
-        href: "/games/hay-day",
-        label: "Hay Day",
-        icon: <Sprout className="h-4 w-4" />,
+        href: "/tournaments?game=free-fire",
+        label: "Free Fire",
+        icon: <Swords className="h-4 w-4" />,
       },
       {
         href: "/games/clash-royale",
         label: "Clash Royale",
         icon: <Crown className="h-4 w-4" />,
+      },
+      {
+        href: "/tournaments?game=valorant",
+        label: "Valorant",
+        icon: <Swords className="h-4 w-4" />,
       },
       {
         href: "/games",

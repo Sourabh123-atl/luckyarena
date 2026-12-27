@@ -33,13 +33,11 @@ import { cn } from "@/lib/utils";
 
 const GAME_LINKS = [
   { href: "/coc", label: "Clash of Clans", badge: "Flagship" },
-  { href: "/games/brawl-stars", label: "Brawl Stars" },
-  { href: "/games/hay-day", label: "Hay Day" },
-  { href: "/games/clash-royale", label: "Clash Royale" },
   { href: "/tournaments?game=bgmi", label: "BGMI" },
+  { href: "/games/brawl-stars", label: "Brawl Stars" },
   { href: "/tournaments?game=free-fire", label: "Free Fire" },
+  { href: "/games/clash-royale", label: "Clash Royale" },
   { href: "/tournaments?game=valorant", label: "Valorant" },
-  { href: "/tournaments?game=minecraft", label: "Minecraft" },
   { href: "/games", label: "All Games & Custom" },
 ];
 

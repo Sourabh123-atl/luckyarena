@@ -17,15 +17,15 @@ export function Button({
 }: ButtonProps) {
   const variants = {
     primary:
-      "bg-gradient-to-r from-[#8B5CF6] to-[#FF3CAC] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-ui font-bold tracking-wide shadow-[0_10px_28px_-8px_rgba(255,60,172,0.55)]",
+      "bg-[#4F46E5] text-[#FFFFFF] hover:bg-[#4338CA] active:scale-[0.99] font-ui font-bold tracking-wide shadow-[0_6px_18px_-6px_rgba(79,70,229,0.5)]",
     gold:
-      "bg-gradient-to-r from-[#F59E0B] to-[#FF3CAC] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-ui font-bold tracking-wide shadow-sm",
+      "bg-[#F59E0B] text-[#0B0E14] hover:bg-[#D97706] active:scale-[0.99] font-ui font-bold tracking-wide shadow-sm",
     secondary:
-      "bg-[#192238] text-[#F8FAFC] border border-[#232D4B] hover:border-[#00E5FF]/70 hover:bg-[#1E2A45] font-ui font-semibold",
+      "bg-[#181E2B] text-[#F4F6FB] border border-[#263044] hover:border-[#3B82F6]/60 hover:bg-[#1E2636] font-ui font-semibold",
     outline:
-      "border border-[#232D4B] bg-[#0D111C] text-[#F8FAFC] hover:border-[#8B5CF6]/80 hover:bg-[#111827] font-ui font-semibold",
+      "border border-[#263044] bg-[#10141D] text-[#F4F6FB] hover:border-[#4F46E5]/80 hover:bg-[#161C28] font-ui font-semibold",
     ghost:
-      "bg-transparent text-[#A5AEC8] hover:bg-[#1D2340] hover:text-[#F8FAFC]",
+      "bg-transparent text-[#9CA3AF] hover:bg-[#181E2B] hover:text-[#F4F6FB]",
     danger:
       "border border-[#EF4444]/40 bg-red-950/35 text-red-200 hover:bg-red-900/50",
   };
@@ -57,9 +57,9 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[#302D55] bg-[#1D1B3B]",
+        "rounded-2xl border border-[#1F2633] bg-[#12161F]",
         hoverable &&
-          "transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B5CF6]/60 hover:bg-[#26234A] hover:shadow-[0_14px_34px_-12px_rgba(99,102,241,0.35)]",
+          "transition-all duration-200 hover:-translate-y-0.5 hover:border-[#3B82F6]/50 hover:bg-[#181E2B] hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.75)]",
         className
       )}
       {...props}

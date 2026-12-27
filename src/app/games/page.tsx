@@ -37,7 +37,7 @@ export default function AllGamesPage() {
     filter === "trending" ? games.filter((g) => g.isTrending) : games;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#080A12] text-[#F8FAFC]">
+    <div className="flex min-h-dvh flex-col bg-[#0B0E14] text-[#F4F6FB]">
       <Navbar />
       <main
         id="main-content"
@@ -47,16 +47,16 @@ export default function AllGamesPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <Badge variant="primary">
-              <Sparkles className="h-3 w-3 text-[#00E5FF]" />
-              Trending Games &amp; Banners
+              <Sparkles className="h-3 w-3 text-[#F59E0B]" />
+              Core Competitive Arenas
             </Badge>
-            <h1 className="font-display mt-3 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+            <h1 className="font-display mt-3 text-3xl font-bold text-[#F4F6FB] sm:text-4xl">
               Supported Gaming Arenas
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[#A5AEC8]">
-              Compete across Clash of Clans, BGMI, Free Fire, Valorant, COD Mobile,
-              Minecraft, Roblox, Genshin Impact, Brawl Stars &amp; more — plus download
-              HD esports banners directly from any card.
+            <p className="mt-2 max-w-2xl text-sm text-[#9CA3AF]">
+              Compete across Clash of Clans, BGMI, Brawl Stars, Free Fire, Clash
+              Royale &amp; Valorant — plus download clean 16:9 esports banners
+              directly from any card.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -65,8 +65,8 @@ export default function AllGamesPage() {
               onClick={() => setFilter("all")}
               className={`rounded-xl border px-3.5 py-2 text-xs font-semibold ${
                 filter === "all"
-                  ? "border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]"
-                  : "border-[#232D4B] bg-[#111827] text-[#A5AEC8]"
+                  ? "border-[#4F46E5] bg-[#4F46E5]/15 text-[#A5B4FC]"
+                  : "border-[#1F2633] bg-[#12161F] text-[#9CA3AF]"
               }`}
             >
               All Games ({games.length})
@@ -76,15 +76,15 @@ export default function AllGamesPage() {
               onClick={() => setFilter("trending")}
               className={`rounded-xl border px-3.5 py-2 text-xs font-semibold ${
                 filter === "trending"
-                  ? "border-[#FF3CAC] bg-[#FF3CAC]/15 text-[#FF3CAC]"
-                  : "border-[#232D4B] bg-[#111827] text-[#A5AEC8]"
+                  ? "border-[#F59E0B] bg-[#F59E0B]/15 text-[#FCD34D]"
+                  : "border-[#1F2633] bg-[#12161F] text-[#9CA3AF]"
               }`}
             >
               Trending Pack
             </button>
             <Link
               href="/tournaments/create"
-              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#FF3CAC] px-4 text-xs font-bold text-[#F8FAFC]"
+              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl bg-[#4F46E5] px-4 text-xs font-bold text-[#FFFFFF] hover:bg-[#4338CA]"
             >
               <PlusCircle className="h-4 w-4" aria-hidden="true" />
               Host Custom Game
@@ -103,26 +103,26 @@ export default function AllGamesPage() {
           ))}
         </div>
 
-        {/* Dedicated Downloadable Trending Banners Showcase */}
-        <Card className="border-[#232D4B] bg-gradient-to-br from-[#0D111C] via-[#111827] to-[#192238] p-6">
+        {/* Dedicated Downloadable Core Banners Showcase */}
+        <Card className="border-[#1F2633] bg-[#12161F] p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display flex items-center gap-2 text-xl font-bold text-[#F8FAFC]">
-                <ImageIcon className="h-5 w-5 text-[#00E5FF]" />
+              <h2 className="font-display flex items-center gap-2 text-xl font-bold text-[#F4F6FB]">
+                <ImageIcon className="h-5 w-5 text-[#F59E0B]" />
                 Downloadable Esports Game Banners Pack
               </h2>
-              <p className="mt-1 text-xs text-[#A5AEC8]">
+              <p className="mt-1 text-xs text-[#9CA3AF]">
                 1-click HD image download for your tournament thumbnails, giveaways, Discord announcements, and stream overlays.
               </p>
             </div>
             <Badge variant="neutral">{games.length} HD Artworks Ready</Badge>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
             {games.map((g) => (
               <div
                 key={`dl-${g.slug}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#232D4B] bg-[#080A12] p-2.5"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#1F2633] bg-[#0B0E14] p-2.5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <img
@@ -131,10 +131,10 @@ export default function AllGamesPage() {
                     className="h-10 w-16 shrink-0 rounded-lg object-cover"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[#F8FAFC]">
+                    <p className="truncate text-xs font-semibold text-[#F4F6FB]">
                       {g.name}
                     </p>
-                    <p className="truncate text-[10px] text-[#A5AEC8]">
+                    <p className="truncate text-[10px] text-[#9CA3AF]">
                       JPG · 16:9 HD
                     </p>
                   </div>
@@ -142,7 +142,7 @@ export default function AllGamesPage() {
                 <a
                   href={g.bannerUrl}
                   download={`luckyarena-${g.slug}-banner.jpg`}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-2.5 text-[11px] font-semibold text-[#00E5FF] hover:bg-[#00E5FF]/20"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#263044] bg-[#181E2B] px-2.5 text-[11px] font-semibold text-[#F4F6FB] hover:border-[#4F46E5]"
                 >
                   <Download className="h-3 w-3" />
                   Save
