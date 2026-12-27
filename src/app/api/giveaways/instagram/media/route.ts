@@ -6,6 +6,39 @@ import {
   IG_TOKEN_COOKIE,
 } from "@/app/api/auth/instagram/callback/route";
 
+async function fetchInstagramDirectMedia(token: string) {
+  const meRes = await fetch(
+    `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(
+      token
+    )}`,
+    { cache: "no-store" }
+  );
+  const meData = await meRes.json();
+  if (!meRes.ok || meData?.error) {
+    return {
+      ok: false as const,
+      error:
+        meData?.error?.message ||
+        "Could not load Instagram Professional profile.",
+    };
+  }
+
+  const mediaRes = await fetch(
+    `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_type,permalink,shortcode,timestamp,comments_count&limit=25&access_token=${encodeURIComponent(
+      token
+    )}`,
+    { cache: "no-store" }
+  );
+  const mediaData = await mediaRes.json();
+
+  return {
+    ok: true as const,
+    graphHost: "instagram" as const,
+    igUsername: meData.username ? `@${meData.username}` : null,
+    media: mediaData.data || [],
+  };
+}
+
 export async function GET() {
   const cookieStore = await cookies();
   const token = cookieStore.get(IG_TOKEN_COOKIE)?.value;
@@ -17,38 +50,18 @@ export async function GET() {
 
   try {
     if (hostPref === "instagram") {
-      const meRes = await fetch(
-        `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(
-          token
-        )}`,
-        { cache: "no-store" }
-      );
-      const meData = await meRes.json();
-      if (!meRes.ok || meData?.error) {
+      const direct = await fetchInstagramDirectMedia(token);
+      if (!direct.ok) {
         return NextResponse.json(
-          {
-            connected: false,
-            error:
-              meData?.error?.message ||
-              "Could not load Instagram Professional profile.",
-          },
+          { connected: false, error: direct.error },
           { status: 400 }
         );
       }
-
-      const mediaRes = await fetch(
-        `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_type,permalink,shortcode,timestamp,comments_count&limit=25&access_token=${encodeURIComponent(
-          token
-        )}`,
-        { cache: "no-store" }
-      );
-      const mediaData = await mediaRes.json();
-
       return NextResponse.json({
         connected: true,
-        graphHost: "instagram",
-        igUsername: meData.username ? `@${meData.username}` : null,
-        media: mediaData.data || [],
+        graphHost: direct.graphHost,
+        igUsername: direct.igUsername,
+        media: direct.media,
       });
     }
 
@@ -60,29 +73,30 @@ export async function GET() {
       { cache: "no-store" }
     );
     const pagesData = await pagesRes.json();
-    if (!pagesRes.ok) {
-      return NextResponse.json(
-        {
-          connected: false,
-          error:
-            pagesData?.error?.message ||
-            "Could not load linked Instagram Professional account.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const igAccount = (pagesData.data || []).find(
-      (p: { instagram_business_account?: { id: string; username?: string } }) =>
-        p.instagram_business_account?.id
-    )?.instagram_business_account;
+    const igAccount = pagesRes.ok
+      ? (pagesData.data || []).find(
+          (p: { instagram_business_account?: { id: string; username?: string } }) =>
+            p.instagram_business_account?.id
+        )?.instagram_business_account
+      : undefined;
 
     if (!igAccount) {
+      // Fallback for Meta Unified Login tokens without a linked Facebook Page
+      const directFallback = await fetchInstagramDirectMedia(token);
+      if (directFallback.ok) {
+        return NextResponse.json({
+          connected: true,
+          graphHost: directFallback.graphHost,
+          igUsername: directFallback.igUsername,
+          media: directFallback.media,
+        });
+      }
       return NextResponse.json({
-        connected: true,
+        connected: pagesRes.ok,
         igUsername: null,
         media: [],
         error:
+          pagesData?.error?.message ||
           "No Instagram Professional (Creator/Business) account linked to your Facebook Page was found.",
       });
     }

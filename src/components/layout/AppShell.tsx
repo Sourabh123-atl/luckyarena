@@ -20,7 +20,6 @@ import {
   Shield,
   ShieldCheck,
   Sparkles,
-  Sprout,
   Swords,
   Trophy,
   UserCheck,
