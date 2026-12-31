@@ -110,7 +110,7 @@ async function findMediaByShortcode(
   )}`;
   let batches = 0;
 
-  while (mediaPageUrl && batches < 4) {
+  while (mediaPageUrl && batches < 8) {
     const mediaRes: Response = await fetchWithRetry(mediaPageUrl);
     const mediaData = (await mediaRes.json()) as {
       data?: GraphMediaItem[];
@@ -155,15 +155,21 @@ export async function POST(request: Request) {
     // Unwrap Instagram `/share/...` links via HTTP Location redirect header when available
     if (rawUrl && rawUrl.includes("/share/")) {
       try {
-        const redirectRes = await fetch(rawUrl, {
-          method: "HEAD",
-          redirect: "manual",
-          signal: AbortSignal.timeout(1100),
-        });
-        const location = redirectRes.headers.get("location");
-        if (location) {
-          const resolved = extractInstagramShortcode(location);
-          if (resolved) shortcode = resolved;
+        const parsedShare = new URL(
+          /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
+        );
+        const shareHost = parsedShare.hostname.replace(/^www\./, "").toLowerCase();
+        if (shareHost === "instagram.com" || shareHost === "instagr.am") {
+          const redirectRes = await fetch(parsedShare.toString(), {
+            method: "GET",
+            redirect: "manual",
+            signal: AbortSignal.timeout(2500),
+          });
+          const location = redirectRes.headers.get("location");
+          if (location) {
+            const resolved = extractInstagramShortcode(location);
+            if (resolved) shortcode = resolved;
+          }
         }
       } catch {
         // Keep parsed `/share/` code if direct redirect check times out or blocks

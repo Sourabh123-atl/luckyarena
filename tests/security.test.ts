@@ -1,5 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { createInitialStore } from "../src/lib/store";
 import {
   analyzeAndRecordNetworkRisk,
@@ -22,7 +23,10 @@ import { runProtectedDraw } from "../src/lib/security/winner-protection";
 import { syncSupabaseUserToStore } from "../src/lib/supabase/sync-user";
 import { buildCsvDocument } from "../src/lib/csv";
 import { buildWheelDisplaySlices, executeSecureDraw } from "../src/lib/rng";
-import { extractIgAccountIdFromDebugScopes } from "../src/lib/instagram-oauth";
+import {
+  extractIgAccountIdFromDebugScopes,
+  parseMetaSignedRequest,
+} from "../src/lib/instagram-oauth";
 import {
   buildUnauthenticatedRetrievalAudit,
   normalizeInstagramPublicUrl,
@@ -1041,5 +1045,42 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(partialRes.audit.displayedCommentCount, 133);
     assert.equal(partialRes.audit.isPartial, true);
     assert.equal(partialRes.retrievalStatus, "partial_unavailable");
+  });
+
+  it("27. Verifies Meta Data Deletion signed_request payloads and rejects tampered signatures", () => {
+    const secret = "test_meta_app_secret_123";
+    const payload = Buffer.from(
+      JSON.stringify({
+        algorithm: "HMAC-SHA256",
+        issued_at: 1735689600,
+        user_id: "17841433571241734",
+      }),
+      "utf8"
+    ).toString("base64url");
+    const sig = createHmac("sha256", secret)
+      .update(payload, "utf8")
+      .digest("base64url");
+
+    const okRes = parseMetaSignedRequest(`${sig}.${payload}`, secret);
+    assert.equal(okRes.valid, true);
+    assert.equal(okRes.userId, "17841433571241734");
+    assert.equal(okRes.algorithm, "HMAC-SHA256");
+
+    const badSecretRes = parseMetaSignedRequest(`${sig}.${payload}`, "wrong_secret");
+    assert.equal(badSecretRes.valid, false);
+
+    const tamperedPayload = Buffer.from(
+      JSON.stringify({
+        algorithm: "HMAC-SHA256",
+        issued_at: 1735689600,
+        user_id: "999999",
+      }),
+      "utf8"
+    ).toString("base64url");
+    const tamperedRes = parseMetaSignedRequest(`${sig}.${tamperedPayload}`, secret);
+    assert.equal(tamperedRes.valid, false);
+
+    const malformedRes = parseMetaSignedRequest("not_a_signed_request", secret);
+    assert.equal(malformedRes.valid, false);
   });
 });

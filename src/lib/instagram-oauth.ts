@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { fetchWithRetry } from "./http-retry";
 
 export interface ResolvedInstagramAccount {
@@ -317,5 +317,68 @@ export async function resolveInstagramAccountFromToken(
     error:
       pagesData?.error?.message ||
       "No Instagram Professional account was shared in Meta Login. Click Connect Instagram and select your Instagram account.",
+  };
+}
+
+function decodeBase64Url(input: string): Buffer {
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
+  return Buffer.from(normalized + pad, "base64");
+}
+
+/**
+ * Verifies and decodes a Meta `signed_request` payload (used by Data Deletion callbacks).
+ */
+export function parseMetaSignedRequest(
+  signedRequest: string,
+  appSecret: string
+): {
+  valid: boolean;
+  userId?: string;
+  algorithm?: string;
+  issuedAt?: number;
+  error?: string;
+} {
+  const trimmed = String(signedRequest || "").trim();
+  if (!trimmed || !appSecret) {
+    return { valid: false, error: "Missing signed_request or appSecret." };
+  }
+
+  const parts = trimmed.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return { valid: false, error: "Malformed signed_request format." };
+  }
+
+  const [encodedSig, encodedPayload] = parts;
+  let providedSig: Buffer;
+  let data: { algorithm?: string; user_id?: string | number; issued_at?: number };
+
+  try {
+    providedSig = decodeBase64Url(encodedSig);
+    data = JSON.parse(decodeBase64Url(encodedPayload).toString("utf8"));
+  } catch {
+    return { valid: false, error: "Unable to decode signed_request payload." };
+  }
+
+  if (String(data?.algorithm || "").toUpperCase() !== "HMAC-SHA256") {
+    return { valid: false, error: "Unsupported signed_request algorithm." };
+  }
+
+  const expectedSig = createHmac("sha256", appSecret)
+    .update(encodedPayload, "utf8")
+    .digest();
+
+  if (
+    providedSig.length !== expectedSig.length ||
+    !timingSafeEqual(providedSig, expectedSig)
+  ) {
+    return { valid: false, error: "Invalid signed_request signature." };
+  }
+
+  return {
+    valid: true,
+    userId: data.user_id !== undefined ? String(data.user_id) : undefined,
+    algorithm: data.algorithm,
+    issuedAt: typeof data.issued_at === "number" ? data.issued_at : undefined,
   };
 }

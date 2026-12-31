@@ -33,6 +33,44 @@ export default function PrivacyPage() {
               draw are stored with a SHA-256 hash snapshot for public auditability
               on winner reveal pages.
             </p>
+            <h2
+              id="data-deletion"
+              className="font-display pt-2 text-lg font-semibold text-[#F5F5FF]"
+            >
+              3. Instagram &amp; Meta Data Deletion Instructions
+            </h2>
+            <p>
+              LuckyArena keeps Meta/Instagram OAuth tokens exclusively inside
+              short-lived, <code className="text-[#F5F5FF]">HttpOnly</code>{" "}
+              browser session cookies and never stores Instagram passwords. You
+              can revoke access and clear all connected Instagram session data at
+              any time in three ways:
+            </p>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                Click <strong className="text-[#F5F5FF]">Disconnect</strong> on{" "}
+                <code className="text-[#F5F5FF]">/giveaways/instagram</code> to
+                immediately purge active OAuth session cookies.
+              </li>
+              <li>
+                Open your Facebook{" "}
+                <strong className="text-[#F5F5FF]">
+                  Settings &amp; Privacy &rarr; Business Integrations
+                </strong>{" "}
+                (or Instagram{" "}
+                <strong className="text-[#F5F5FF]">
+                  Apps and Websites
+                </strong>
+                ) and remove <strong className="text-[#F5F5FF]">LuckyArena</strong>.
+              </li>
+              <li>
+                Automated Meta Data Deletion requests are handled at{" "}
+                <code className="text-[#F5F5FF]">
+                  /api/auth/instagram/data-deletion
+                </code>{" "}
+                with signed-request verification.
+              </li>
+            </ul>
           </div>
         </Card>
       </main>
