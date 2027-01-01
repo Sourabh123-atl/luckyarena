@@ -9,6 +9,7 @@ import {
   Info,
   Link2,
   Loader2,
+  RefreshCw,
   Search,
   Sparkles,
   Trophy,
@@ -37,7 +38,12 @@ import {
   parseTwoSectionColumns,
 } from "@/lib/instagram-import";
 import { useToast } from "@/components/ui/toast";
-import { extractInstagramShortcode, formatShortDate } from "@/lib/utils";
+import {
+  DEFAULT_EXTERNAL_IG_PICKER_URL,
+  extractInstagramShortcode,
+  formatShortDate,
+  resolveSafeExternalUrl,
+} from "@/lib/utils";
 import type { GiveawayComment, GiveawayDrawLog } from "@/lib/types";
 
 interface IgMediaItem {
@@ -103,7 +109,20 @@ export default function InstagramGiveawayPage() {
   const [drawing, setDrawing] = React.useState(false);
   const [rollingName, setRollingName] = React.useState<string | null>(null);
   const [drawResult, setDrawResult] = React.useState<GiveawayDrawLog | null>(null);
+  const [workspaceMode, setWorkspaceMode] = React.useState<"connected" | "official">(
+    "connected"
+  );
+  const [embedReloadKey, setEmbedReloadKey] = React.useState(0);
   const lastAutoFetchedRef = React.useRef<string>("");
+
+  const externalIgUrl = React.useMemo(
+    () =>
+      resolveSafeExternalUrl(
+        process.env.NEXT_PUBLIC_EXTERNAL_IG_PICKER_URL,
+        DEFAULT_EXTERNAL_IG_PICKER_URL
+      ),
+    []
+  );
 
   const parsedShortcode = extractInstagramShortcode(postUrl);
 
@@ -120,6 +139,7 @@ export default function InstagramGiveawayPage() {
         if (d.oauthUrl) setOauthUrl(d.oauthUrl);
 
         if (igError) {
+          setWorkspaceMode("official");
           setApiNotice(igError);
           toast({
             title: "Instagram connection error",
@@ -127,6 +147,7 @@ export default function InstagramGiveawayPage() {
             type: "error",
           });
         } else if (igStatus === "connected") {
+          setWorkspaceMode("official");
           toast({
             title: "Instagram account connected",
             description: "Paste your post or reel link and click Fetch Comments.",
@@ -645,6 +666,90 @@ export default function InstagramGiveawayPage() {
         prizeTitle={prizeTitle}
         platform="instagram"
       />
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1F2633] bg-[#12161F] p-3">
+        <div
+          role="tablist"
+          aria-label="Instagram Picker Mode"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceMode === "connected"}
+            onClick={() => setWorkspaceMode("connected")}
+            className={`font-ui inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+              workspaceMode === "connected"
+                ? "bg-[#4F46E5] text-white shadow-[0_6px_18px_-6px_rgba(79,70,229,0.5)]"
+                : "border border-[#263044] bg-[#10141D] text-[#9CA3AF] hover:text-[#F4F6FB]"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Live IG Picker (Connected)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceMode === "official"}
+            onClick={() => setWorkspaceMode("official")}
+            className={`font-ui inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+              workspaceMode === "official"
+                ? "bg-[#4F46E5] text-white shadow-[0_6px_18px_-6px_rgba(79,70,229,0.5)]"
+                : "border border-[#263044] bg-[#10141D] text-[#9CA3AF] hover:text-[#F4F6FB]"
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            Official Meta OAuth Picker
+          </button>
+        </div>
+
+        <a
+          href={externalIgUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-ui inline-flex items-center gap-1.5 rounded-xl bg-[#F59E0B] px-3.5 py-2 text-xs font-bold text-[#0B0E14] transition-colors hover:bg-[#D97706]"
+        >
+          Open in New Tab
+          <ExternalLink className="h-3.5 w-3.5" />
+        </a>
+      </div>
+
+      {workspaceMode === "connected" ? (
+        <Card className="overflow-hidden border-[#1F2633] bg-[#12161F]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2633] bg-[#10141D] px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-[#9CA3AF]">
+              <Badge variant="success">
+                <CheckCircle2 className="h-3 w-3" />
+                Connected
+              </Badge>
+              <span>
+                External Instagram Picker active · Embed load na ho toh{" "}
+                <strong className="text-[#F4F6FB]">Open in New Tab</strong>{" "}
+                click karein.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEmbedReloadKey((k) => k + 1)}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reload
+              </Button>
+            </div>
+          </div>
+          <iframe
+            key={embedReloadKey}
+            src={externalIgUrl}
+            title="LuckyArena Connected Instagram Comment Picker"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="clipboard-write"
+            className="h-[780px] w-full border-0 bg-[#0B0E14]"
+          />
+        </Card>
+      ) : (
+        <>
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: Post Link & Details */}
         <Card className="p-6 lg:col-span-2">
@@ -1392,6 +1497,8 @@ export default function InstagramGiveawayPage() {
           )}
         </div>
       </Card>
+        </>
+      )}
 
       <GiveawayFlowModal
         open={flowOpen}

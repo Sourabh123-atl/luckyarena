@@ -138,3 +138,30 @@ export function normalizeCocTag(tag: string): string {
   const cleaned = tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   return cleaned ? `#${cleaned}` : "";
 }
+
+export const DEFAULT_EXTERNAL_IG_PICKER_URL =
+  "https://lucky-arena-4--5774jxrq.preview.emergentagent.com/giveaways/instagram";
+
+/**
+ * Validates that an external embed/link URL uses HTTPS with a non-opaque origin.
+ */
+export function resolveSafeExternalUrl(
+  candidate: string | undefined | null,
+  fallbackUrl: string
+): string {
+  const check = (value: string | undefined | null): string | null => {
+    const trimmed = String(value || "").trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:" || parsed.origin === "null") {
+        return null;
+      }
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  };
+
+  return check(candidate) || check(fallbackUrl) || DEFAULT_EXTERNAL_IG_PICKER_URL;
+}

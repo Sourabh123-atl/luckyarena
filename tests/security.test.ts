@@ -33,9 +33,11 @@ import {
   probeUnauthenticatedInstagramPost,
 } from "../src/lib/instagram-public-poc";
 import {
+  DEFAULT_EXTERNAL_IG_PICKER_URL,
   extractFacebookPostId,
   extractInstagramShortcode,
   extractYouTubeVideoId,
+  resolveSafeExternalUrl,
 } from "../src/lib/utils";
 import {
   extractNumberFromText,
@@ -1082,5 +1084,33 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
 
     const malformedRes = parseMetaSignedRequest("not_a_signed_request", secret);
     assert.equal(malformedRes.valid, false);
+  });
+
+  it("28. Validates external Instagram picker embed URLs against unsafe schemes", () => {
+    assert.equal(
+      resolveSafeExternalUrl(undefined, DEFAULT_EXTERNAL_IG_PICKER_URL),
+      DEFAULT_EXTERNAL_IG_PICKER_URL
+    );
+    assert.equal(
+      resolveSafeExternalUrl(
+        "javascript:alert(1)",
+        DEFAULT_EXTERNAL_IG_PICKER_URL
+      ),
+      DEFAULT_EXTERNAL_IG_PICKER_URL
+    );
+    assert.equal(
+      resolveSafeExternalUrl(
+        "http://insecure.example.com/ig",
+        DEFAULT_EXTERNAL_IG_PICKER_URL
+      ),
+      DEFAULT_EXTERNAL_IG_PICKER_URL
+    );
+    assert.equal(
+      resolveSafeExternalUrl(
+        "https://custom-ig.example.com/giveaways/instagram",
+        DEFAULT_EXTERNAL_IG_PICKER_URL
+      ),
+      "https://custom-ig.example.com/giveaways/instagram"
+    );
   });
 });
