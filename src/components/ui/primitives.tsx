@@ -17,15 +17,15 @@ export function Button({
 }: ButtonProps) {
   const variants = {
     primary:
-      "bg-[#4F46E5] text-[#FFFFFF] hover:bg-[#4338CA] active:scale-[0.99] font-ui font-bold tracking-wide shadow-[0_6px_18px_-6px_rgba(79,70,229,0.5)]",
+      "bg-gradient-to-r from-[#EC4899] via-[#D946EF] to-[#8B5CF6] text-[#FFFFFF] hover:brightness-110 active:scale-[0.99] font-ui font-bold tracking-wide shadow-[0_8px_24px_-6px_rgba(236,72,153,0.58)]",
     gold:
-      "bg-[#F59E0B] text-[#0B0E14] hover:bg-[#D97706] active:scale-[0.99] font-ui font-bold tracking-wide shadow-sm",
+      "bg-[#FBBF24] text-[#090612] hover:bg-[#F59E0B] active:scale-[0.99] font-ui font-bold tracking-wide shadow-[0_8px_20px_-6px_rgba(251,191,36,0.45)]",
     secondary:
-      "bg-[#181E2B] text-[#F4F6FB] border border-[#263044] hover:border-[#3B82F6]/60 hover:bg-[#1E2636] font-ui font-semibold",
+      "bg-[#22143D] text-[#F8F7FF] border border-[#3B2366] hover:border-[#EC4899]/70 hover:bg-[#2C1A4E] font-ui font-semibold",
     outline:
-      "border border-[#263044] bg-[#10141D] text-[#F4F6FB] hover:border-[#4F46E5]/80 hover:bg-[#161C28] font-ui font-semibold",
+      "border border-[#36205C] bg-[#130A22] text-[#F8F7FF] hover:border-[#EC4899]/75 hover:bg-[#1E1136] font-ui font-semibold",
     ghost:
-      "bg-transparent text-[#9CA3AF] hover:bg-[#181E2B] hover:text-[#F4F6FB]",
+      "bg-transparent text-[#B4A7D6] hover:bg-[#22143D] hover:text-[#F8F7FF]",
     danger:
       "border border-[#EF4444]/40 bg-red-950/35 text-red-200 hover:bg-red-900/50",
   };
@@ -57,9 +57,9 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[#1F2633] bg-[#12161F]",
+        "rounded-2xl border border-[#321D57] bg-[#180E2B] shadow-[0_12px_30px_-16px_rgba(139,92,246,0.3)]",
         hoverable &&
-          "transition-all duration-200 hover:-translate-y-0.5 hover:border-[#3B82F6]/50 hover:bg-[#181E2B] hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.75)]",
+          "transition-all duration-200 hover:-translate-y-0.5 hover:border-[#EC4899]/65 hover:bg-[#22143D] hover:shadow-[0_16px_36px_-12px_rgba(236,72,153,0.35)]",
         className
       )}
       {...props}
@@ -75,9 +75,9 @@ export function Badge({
   variant?: "primary" | "gold" | "neutral" | "success" | "warning" | "danger" | "violet";
 }) {
   const variants = {
-    primary: "border-[#6366F1]/45 bg-[#6366F1]/15 text-[#A78BFA]",
-    gold: "border-[#8B5CF6]/45 bg-[#8B5CF6]/15 text-[#A78BFA]",
-    violet: "border-[#A78BFA]/45 bg-[#8B5CF6]/20 text-[#F5F5FF]",
+    primary: "border-[#EC4899]/45 bg-[#EC4899]/15 text-[#F472B6]",
+    gold: "border-[#FBBF24]/50 bg-[#FBBF24]/15 text-[#FDE68A]",
+    violet: "border-[#A78BFA]/45 bg-[#8B5CF6]/20 text-[#F8F7FF]",
     neutral: "border-[#302D55] bg-[#171632] text-[#A5A4C4]",
     success: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
     warning: "border-amber-500/35 bg-amber-500/15 text-amber-200",

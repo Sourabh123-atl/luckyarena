@@ -52,7 +52,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0B0E14",
+  themeColor: "#090612",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -71,10 +71,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-[#0B0E14] pb-16 text-[#F4F6FB] selection:bg-[#F59E0B]/30 selection:text-[#F4F6FB] lg:pb-0">
+      <body className="min-h-full flex flex-col bg-[#090612] pb-16 text-[#F8F7FF] selection:bg-[#EC4899]/35 selection:text-[#F8F7FF] lg:pb-0">
         <a
           href="#main-content"
-          className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-[#F4F6FB]"
+          className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-gradient-to-r from-[#EC4899] to-[#8B5CF6] px-4 py-2 text-sm font-semibold text-[#FFFFFF]"
         >
           Skip to main content
         </a>

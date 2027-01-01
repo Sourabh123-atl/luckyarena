@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg-main: #0B0E14;
-  --bg-secondary: #10141D;
-  --bg-card: #12161F;
-  --bg-card-hover: #181E2B;
-  --accent-primary: #4F46E5;
-  --accent-secondary: #F59E0B;
-  --accent-cyan: #0EA5E9;
-  --accent-highlight: #F59E0B;
-  --text-primary: #F4F6FB;
-  --text-secondary: #9CA3AF;
-  --border-subtle: #1F2633;
-  --border-glow: rgba(79, 70, 229, 0.42);
+  --bg-main: #090612;
+  --bg-secondary: #130A22;
+  --bg-card: #180E2B;
+  --bg-card-hover: #22143D;
+  --accent-primary: #EC4899;
+  --accent-secondary: #8B5CF6;
+  --accent-cyan: #22D3EE;
+  --accent-highlight: #FBBF24;
+  --text-primary: #F8F7FF;
+  --text-secondary: #B4A7D6;
+  --border-subtle: #321D57;
+  --border-glow: rgba(236, 72, 153, 0.48);
   --in-oklab: ;
   --in-oklch: ;
 }
@@ -54,77 +54,89 @@ html {
 }
 
 html:not([data-theme="light"]) body {
-  background-color: #0B0E14;
-  color: #F4F6FB;
+  background-color: #090612;
+  color: #F8F7FF;
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(59, 130, 246, 0.08), transparent),
-    radial-gradient(ellipse 50% 35% at 85% 5%, rgba(245, 158, 11, 0.04), transparent);
+    radial-gradient(ellipse 85% 48% at 50% -12%, rgba(139, 92, 246, 0.22), transparent),
+    radial-gradient(ellipse 55% 40% at 88% 8%, rgba(236, 72, 153, 0.14), transparent),
+    radial-gradient(ellipse 45% 30% at 12% 20%, rgba(251, 191, 36, 0.06), transparent);
 }
 
-/* LuckyArena Neon Dark Esports surface adaptation */
+/* LuckyArena Midnight Plum, Hot Pink & Gold Esports Surface Adaptation */
 html:not([data-theme="light"]) .bg-\[\#100F26\],
 html:not([data-theme="light"]) .bg-\[\#100F26\]\/95,
 html:not([data-theme="light"]) .bg-\[\#100F26\]\/90,
 html:not([data-theme="light"]) .bg-\[\#080A12\],
+html:not([data-theme="light"]) .bg-\[\#0B0E14\],
 html:not([data-theme="light"]) .bg-\[\#090B16\] {
-  background-color: #0B0E14 !important;
+  background-color: #090612 !important;
 }
 
 html:not([data-theme="light"]) .bg-\[\#171632\],
 html:not([data-theme="light"]) .bg-\[\#171632\]\/95,
+html:not([data-theme="light"]) .bg-\[\#10141D\],
 html:not([data-theme="light"]) .bg-\[\#0D111C\] {
-  background-color: #10141D !important;
+  background-color: #130A22 !important;
 }
 
 html:not([data-theme="light"]) .bg-\[\#1D1B3B\],
 html:not([data-theme="light"]) .bg-\[\#1D1B3B\]\/95,
+html:not([data-theme="light"]) .bg-\[\#12161F\],
 html:not([data-theme="light"]) .bg-\[\#111827\] {
-  background-color: #12161F !important;
+  background-color: #180E2B !important;
 }
 
 html:not([data-theme="light"]) .bg-\[\#26234A\],
+html:not([data-theme="light"]) .bg-\[\#181E2B\],
 html:not([data-theme="light"]) .bg-\[\#192238\],
 html:not([data-theme="light"]) .hover\:bg-\[\#26234A\]:hover,
+html:not([data-theme="light"]) .hover\:bg-\[\#181E2B\]:hover,
 html:not([data-theme="light"]) .hover\:bg-\[\#1D1B3B\]\/60:hover,
 html:not([data-theme="light"]) .hover\:bg-\[\#26234A\]\/50:hover {
-  background-color: #181E2B !important;
+  background-color: #22143D !important;
 }
 
 html:not([data-theme="light"]) .border-\[\#302D55\],
+html:not([data-theme="light"]) .border-\[\#1F2633\],
+html:not([data-theme="light"]) .border-\[\#263044\],
 html:not([data-theme="light"]) .border-\[\#232D4B\] {
-  border-color: #1F2633 !important;
+  border-color: #321D57 !important;
 }
 
 html:not([data-theme="light"]) .divide-\[\#302D55\] > :not(:last-child) {
-  border-color: #1F2633 !important;
+  border-color: #321D57 !important;
 }
 
-html:not([data-theme="light"]) .bg-\[\#6366F1\] {
-  background-color: #4F46E5 !important;
-  box-shadow: 0 8px 22px -8px rgba(79, 70, 229, 0.55);
+html:not([data-theme="light"]) .bg-\[\#6366F1\],
+html:not([data-theme="light"]) .bg-\[\#4F46E5\] {
+  background: linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%) !important;
+  box-shadow: 0 10px 26px -8px rgba(236, 72, 153, 0.58);
 }
 
-html:not([data-theme="light"]) .hover\:bg-\[\#5558E6\]:hover {
-  filter: brightness(1.08);
+html:not([data-theme="light"]) .hover\:bg-\[\#5558E6\]:hover,
+html:not([data-theme="light"]) .hover\:bg-\[\#4338CA\]:hover {
+  filter: brightness(1.1);
 }
 
-html:not([data-theme="light"]) .text-\[\#F5F5FF\] {
-  color: #F4F6FB !important;
+html:not([data-theme="light"]) .text-\[\#F5F5FF\],
+html:not([data-theme="light"]) .text-\[\#F4F6FB\] {
+  color: #F8F7FF !important;
 }
 
-html:not([data-theme="light"]) .text-\[\#A5A4C4\] {
-  color: #9CA3AF !important;
+html:not([data-theme="light"]) .text-\[\#A5A4C4\],
+html:not([data-theme="light"]) .text-\[\#9CA3AF\] {
+  color: #B4A7D6 !important;
 }
 
 html:not([data-theme="light"]) .text-\[\#A78BFA\] {
-  color: #93C5FD !important;
+  color: #F472B6 !important;
 }
 
 html:not([data-theme="light"]) ::-webkit-scrollbar-track {
-  background: #0B0E14;
+  background: #090612;
 }
 html:not([data-theme="light"]) ::-webkit-scrollbar-thumb {
-  background: #263044;
+  background: #3D2466;
 }
 
 html[data-theme="light"] {
@@ -257,32 +269,33 @@ h1, h2, h3, .font-display {
   white-space: nowrap !important;
 }
 
-/* LuckyArena Broadcast Esports surface & restrained studio elevation */
+/* LuckyArena Midnight Plum & Pink/Gold Esports surface elevation */
 .arena-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 30px -16px rgba(139, 92, 246, 0.35);
   transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .arena-glass {
-  background: rgba(18, 22, 31, 0.82);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(59, 130, 246, 0.24);
+  background: rgba(24, 14, 43, 0.84);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(236, 72, 153, 0.28);
 }
 
 .arena-card-hover:hover {
   background-color: var(--bg-card-hover);
-  border-color: rgba(59, 130, 246, 0.55);
-  box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.75);
+  border-color: rgba(236, 72, 153, 0.62);
+  box-shadow: 0 16px 36px -12px rgba(236, 72, 153, 0.34);
 }
 
 .arena-divider {
   height: 1px;
-  background: linear-gradient(90deg var(--in-oklab), transparent, rgba(59, 130, 246, 0.45), rgba(245, 158, 11, 0.45), transparent);
+  background: linear-gradient(90deg var(--in-oklab), transparent, rgba(236, 72, 153, 0.55), rgba(251, 191, 36, 0.55), transparent);
 }
 
 .arena-glow-ring {
-  box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.35), 0 16px 36px -14px rgba(15, 23, 42, 0.75);
+  box-shadow: 0 0 0 1px rgba(236, 72, 153, 0.4), 0 18px 40px -14px rgba(139, 92, 246, 0.5);
 }
 
 @media (forced-colors: active) {
