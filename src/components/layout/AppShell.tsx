@@ -285,8 +285,8 @@ export function AppShell({
                       className={cn(
                         "flex items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors",
                         isActive
-                          ? "border border-[#6366F1]/50 bg-[#26234A] font-semibold text-[#F5F5FF]"
-                          : "border border-transparent text-[#A5A4C4] hover:bg-[#1D1B3B] hover:text-[#F5F5FF]"
+                          ? "border border-[#EC4899]/55 bg-[#22143D] font-semibold text-[#F8F7FF] shadow-[0_6px_18px_-8px_rgba(236,72,153,0.5)]"
+                          : "border border-transparent text-[#B4A7D6] hover:bg-[#180E2B] hover:text-[#F8F7FF]"
                       )}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">

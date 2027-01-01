@@ -158,7 +158,7 @@ export default function LuckyWheelPage() {
         return;
       }
 
-      const displayItems = buildWheelDisplaySlices(snapshotItems, 40, [chosen.value]);
+      const displayItems = buildWheelDisplaySlices(snapshotItems, 130, [chosen.value]);
       const foundIdx = displayItems.findIndex(
         (v) => v.trim().toLowerCase() === chosen.value.trim().toLowerCase()
       );
@@ -238,6 +238,7 @@ export default function LuckyWheelPage() {
         <Card className="flex min-w-0 flex-col items-center justify-center p-5 sm:p-8 lg:col-span-3">
           <PrizeWheel
             items={items}
+            maxSlices={130}
             rotation={rotation}
             spinning={spinning}
             transitionDurationSec={3.6}

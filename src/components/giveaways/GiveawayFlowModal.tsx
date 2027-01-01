@@ -209,10 +209,10 @@ export function GiveawayFlowModal({
   const [pickOneByOne, setPickOneByOne] = React.useState(false);
   const [durationSec, setDurationSec] = React.useState(5);
   const [accentColor, setAccentColor] = React.useState("#6366F1");
-  const [displayLimit, setDisplayLimit] = React.useState<"all" | 12 | 25 | 50>("all");
+  const [displayLimit, setDisplayLimit] = React.useState<"all" | 8 | 12 | 25 | 50>("all");
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [isFullscreenStage, setIsFullscreenStage] = React.useState(false);
-  const [showAllWheelEntries, setShowAllWheelEntries] = React.useState(false);
+  const [showAllWheelEntries, setShowAllWheelEntries] = React.useState(true);
   const [wheelEntrySearch, setWheelEntrySearch] = React.useState("");
 
   // Advanced filters
@@ -291,7 +291,7 @@ export function GiveawayFlowModal({
       setActiveWinnerIndex(0);
       setRevealedCount(0);
       setRevealProgress(0);
-      setShowAllWheelEntries(false);
+      setShowAllWheelEntries(true);
       setWheelEntrySearch("");
     });
   }, [
@@ -695,13 +695,7 @@ export function GiveawayFlowModal({
     const shuffledAll = shuffleWithSeed(allNames, seed);
 
     const limitCap =
-      animationMode === "race" && displayLimit === "all"
-        ? 8
-        : animationMode === "knockout" && displayLimit === "all"
-        ? 48
-        : displayLimit === "all"
-        ? shuffledAll.length
-        : displayLimit;
+      displayLimit === "all" ? shuffledAll.length : displayLimit;
 
     if (shuffledAll.length <= limitCap) {
       return shuffledAll;
@@ -738,7 +732,6 @@ export function GiveawayFlowModal({
     activeWinnerIndex,
     filteredComments,
     displayLimit,
-    animationMode,
     currentRevealWinner,
     winnerNamesList,
     winnerNameSet,
@@ -1637,32 +1630,6 @@ export function GiveawayFlowModal({
                           </button>
                         </div>
                       </div>
-
-                      {showAllWheelEntries && (
-                        <div className="rounded-2xl border border-[#1F2633] bg-[#10141D] p-4 text-left">
-                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-ui text-xs font-bold text-[#F4F6FB]">
-                              All Eligible Participants ({filteredWheelDrawerEntries.length})
-                            </span>
-                            <Input
-                              value={wheelEntrySearch}
-                              onChange={(e) => setWheelEntrySearch(e.target.value)}
-                              placeholder="Filter username..."
-                              className="h-8 w-52 text-xs"
-                            />
-                          </div>
-                          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
-                            {filteredWheelDrawerEntries.map((c) => (
-                              <span
-                                key={`all-${c.id}`}
-                                className="rounded-full border border-[#1F2633] bg-[#12161F] px-2.5 py-0.5 text-[11px] text-[#F4F6FB]"
-                              >
-                                {c.username}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -1738,7 +1705,7 @@ export function GiveawayFlowModal({
                           Rocket Race ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
                         </p>
                         <div className="flex items-center gap-1 text-[10px]">
-                          {([12, 25, 50, "all"] as const).map((lim) => (
+                          {([8, 25, 50, "all"] as const).map((lim) => (
                             <button
                               key={String(lim)}
                               type="button"
@@ -1749,12 +1716,12 @@ export function GiveawayFlowModal({
                                   : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
                               }`}
                             >
-                              {lim === "all" ? "8 Rockets" : lim}
+                              {lim === "all" ? `All (${filteredComments.length})` : lim}
                             </button>
                           ))}
                         </div>
                       </div>
-                      <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1.5">
+                      <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1.5">
                         {raceContenders.map((name, idx) => {
                           const isTargetWinner =
                             currentRevealWinner &&
@@ -1780,7 +1747,7 @@ export function GiveawayFlowModal({
                               </div>
                               <div className="relative h-3 w-full overflow-hidden rounded-full bg-[#12161F]">
                                 <div
-                                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#0EA5E9] to-[#F59E0B] transition-all duration-150"
+                                  className="h-full rounded-full bg-gradient-to-r from-[#EC4899] via-[#8B5CF6] to-[#FBBF24] transition-all duration-150"
                                   style={{ width: `${lanePct}%` }}
                                 />
                               </div>
@@ -1809,7 +1776,7 @@ export function GiveawayFlowModal({
                       <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-ui text-xs font-bold tracking-wider text-[#F59E0B] uppercase">
-                            Knockout Survival ({itemsWithState.length} Arena) · {aliveCount} Left / {knockedOutCount} Out · {countdownLeft}s
+                            Knockout Survival ({itemsWithState.length}/{filteredComments.length}) · {aliveCount} Left / {knockedOutCount} Out · {countdownLeft}s
                           </p>
                           <div className="flex items-center gap-1 text-[10px]">
                             {([12, 25, 50, "all"] as const).map((lim) => (
@@ -1823,12 +1790,12 @@ export function GiveawayFlowModal({
                                     : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
                                 }`}
                               >
-                                {lim === "all" ? "48 Arena" : lim}
+                                {lim === "all" ? `All (${filteredComments.length})` : lim}
                               </button>
                             ))}
                           </div>
                         </div>
-                        <div className="flex max-h-72 flex-wrap justify-center gap-2 overflow-y-auto pr-1">
+                        <div className="flex max-h-80 flex-wrap justify-center gap-2 overflow-y-auto pr-1">
                           {itemsWithState.map(({ name, idx, isWinner, eliminated }) => {
                             const finalSurvivorGlow = !eliminated && isWinner && countdownLeft <= 1;
                             return (
@@ -1850,6 +1817,35 @@ export function GiveawayFlowModal({
                       </div>
                     );
                   })()}
+
+                  {animationMode !== "race" &&
+                    animationMode !== "knockout" &&
+                    showAllWheelEntries &&
+                    filteredComments.length > 0 && (
+                      <div className="mt-4 w-full rounded-2xl border border-[#1F2633] bg-[#10141D] p-4 text-left">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-ui text-xs font-bold text-[#F4F6FB]">
+                            All Loaded Participants ({filteredWheelDrawerEntries.length})
+                          </span>
+                          <Input
+                            value={wheelEntrySearch}
+                            onChange={(e) => setWheelEntrySearch(e.target.value)}
+                            placeholder="Filter username..."
+                            className="h-8 w-52 text-xs"
+                          />
+                        </div>
+                        <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto pr-1">
+                          {filteredWheelDrawerEntries.map((c) => (
+                            <span
+                              key={`all-${c.id}`}
+                              className="rounded-full border border-[#1F2633] bg-[#12161F] px-2.5 py-0.5 text-[11px] text-[#F4F6FB]"
+                            >
+                              {c.username}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                   <p className="mt-4 text-xs text-[#9CA3AF]">
                     Sampling cryptographically from {filteredComments.length} plotted

@@ -193,13 +193,13 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
 
       <main id="main-content" tabIndex={-1} className="flex-1">
         {/* 1. HERO BANNER SECTION */}
-        <section className="relative overflow-hidden border-b border-[#302D55] bg-[#100F26] pt-6 pb-10 sm:pt-12 sm:pb-16 lg:py-16">
+        <section className="relative overflow-hidden border-b border-[#321D57] bg-[#090612] pt-6 pb-10 sm:pt-12 sm:pb-16 lg:py-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(34,211,238,0.16),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(139,92,246,0.2),transparent_55%),radial-gradient(ellipse_at_center,rgba(236,72,153,0.08),transparent_60%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(236,72,153,0.2),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(139,92,246,0.24),transparent_55%),radial-gradient(ellipse_at_center,rgba(251,191,36,0.08),transparent_60%)]"
           />
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="overflow-hidden rounded-3xl border border-[#8B5CF6]/35 bg-[#171632]/90 p-5 shadow-[0_24px_60px_-20px_rgba(139,92,246,0.35)] backdrop-blur-md sm:p-8 lg:p-10">
+            <div className="overflow-hidden rounded-3xl border border-[#EC4899]/35 bg-[#180E2B]/90 p-5 shadow-[0_24px_70px_-18px_rgba(236,72,153,0.38)] backdrop-blur-md sm:p-8 lg:p-10">
               <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
                 {/* Left Column: Text & CTAs */}
                 <motion.div
@@ -209,7 +209,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   className="min-w-0 lg:col-span-6"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#22D3EE] uppercase">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FBBF24]/40 bg-[#FBBF24]/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#FDE68A] uppercase">
                       <Crown className="h-3.5 w-3.5 text-[#EC4899]" aria-hidden="true" />
                       Esports &amp; Creator Giveaways
                     </span>
@@ -228,7 +228,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     {siteAssets.heroHeadline.includes("YOUR ARENA.") ? (
                       <>
                         YOUR LUCK.{" "}
-                        <span className="bg-gradient-to-r from-[#8B5CF6] via-[#22D3EE] to-[#EC4899] bg-clip-text text-transparent">
+                        <span className="bg-gradient-to-r from-[#FBBF24] via-[#EC4899] to-[#A855F7] bg-clip-text text-transparent">
                           YOUR ARENA.
                         </span>{" "}
                         YOUR MOMENT.
@@ -245,7 +245,7 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                   <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <Link
                       href="/tournaments"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] px-6 text-sm font-semibold text-[#F8FAFC] shadow-[0_10px_28px_-8px_rgba(236,72,153,0.55)] transition-all hover:brightness-110"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#EC4899] via-[#D946EF] to-[#8B5CF6] px-6 text-sm font-semibold text-[#FFFFFF] shadow-[0_12px_30px_-8px_rgba(236,72,153,0.62)] transition-all hover:brightness-110"
                     >
                       <Trophy className="h-4 w-4" aria-hidden="true" />
                       Explore Tournaments
@@ -253,9 +253,9 @@ export function LandingClient({ initialStats }: { initialStats: LiveStats }) {
                     </Link>
                     <Link
                       href="/giveaways/youtube"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#22D3EE]/45 bg-[#1D1B3B] px-6 text-sm font-semibold text-[#F5F5FF] transition-colors hover:border-[#22D3EE] hover:bg-[#26234A]"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#FBBF24]/50 bg-[#22143D] px-6 text-sm font-semibold text-[#F8F7FF] transition-colors hover:border-[#FBBF24] hover:bg-[#2C1A4E]"
                     >
-                      <Sparkles className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+                      <Sparkles className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
                       Start a Giveaway
                     </Link>
                   </div>

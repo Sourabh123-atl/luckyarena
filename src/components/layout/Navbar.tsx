@@ -55,12 +55,12 @@ export function Navbar() {
     cn(
       "inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] 2xl:gap-1.5 2xl:px-3 2xl:text-sm",
       active
-        ? "bg-[#26234A] text-[#F5F5FF] ring-1 ring-[#6366F1]/50"
-        : "text-[#A5A4C4] hover:bg-[#1D1B3B] hover:text-[#F5F5FF]"
+        ? "bg-[#22143D] text-[#F8F7FF] ring-1 ring-[#EC4899]/60 shadow-[0_6px_18px_-6px_rgba(236,72,153,0.45)]"
+        : "text-[#B4A7D6] hover:bg-[#180E2B] hover:text-[#F8F7FF]"
     );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#302D55] bg-[#100F26]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#321D57] bg-[#090612]/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-6">
         <BrandLogo />
 

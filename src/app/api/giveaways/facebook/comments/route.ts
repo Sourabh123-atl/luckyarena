@@ -11,7 +11,7 @@ export async function POST(request: Request) {
       String(body?.accessToken || "").trim() ||
       process.env.META_PAGE_ACCESS_TOKEN ||
       "";
-    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 5)), 10);
+    const maxPages = Math.min(Math.max(1, Number(body?.maxPages || 10)), 25);
     const initialAfter = body?.after ? String(body.after) : undefined;
 
     if (rawUrl && !postId) {
@@ -103,6 +103,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       configured: true,
       postId,
+      pagesFetched,
       comments,
       hasMorePages: Boolean(afterCursor),
       nextCursor: afterCursor || null,

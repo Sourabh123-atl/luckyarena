@@ -60,42 +60,59 @@ export default function FacebookGiveawayPage() {
     if (!postUrl.trim()) return;
     setFetching(true);
     try {
-      const res = await fetch("/api/giveaways/facebook/comments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: postUrl,
-          accessToken: pageToken.trim() || undefined,
-          maxPages: 5,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast({
-          title: "Facebook fetch failed",
-          description: data.error,
-          type: "error",
+      const collected: GiveawayComment[] = [];
+      const seenIds = new Set<string>();
+      let cursor: string | undefined;
+      let rounds = 0;
+
+      while (rounds < 6) {
+        const res = await fetch("/api/giveaways/facebook/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: postUrl,
+            accessToken: pageToken.trim() || undefined,
+            maxPages: 15,
+            after: cursor,
+          }),
         });
-        return;
+        const data = await res.json();
+        if (!res.ok) {
+          if (collected.length > 0) break;
+          toast({
+            title: "Facebook fetch failed",
+            description: data.error,
+            type: "error",
+          });
+          return;
+        }
+        if (data.configured === false) {
+          setShowTokenBox(true);
+          toast({
+            title: "Page Access Token needed",
+            description: data.message,
+            type: "info",
+          });
+          return;
+        }
+        for (const c of (data.comments || []) as GiveawayComment[]) {
+          if (!c?.id || seenIds.has(c.id)) continue;
+          seenIds.add(c.id);
+          collected.push(c);
+        }
+        cursor = data.nextCursor || undefined;
+        rounds += 1;
+        if (!cursor) break;
       }
-      if (data.configured === false) {
-        setShowTokenBox(true);
-        toast({
-          title: "Page Access Token needed",
-          description: data.message,
-          type: "info",
-        });
-        return;
-      }
-      const incoming = (data.comments || []) as GiveawayComment[];
-      setFetchedComments(incoming);
+
+      setFetchedComments(collected);
       setRawEntries(
-        incoming.map((c) => `${c.username}, ${c.commentText}`).join("\n")
+        collected.map((c) => `${c.username}, ${c.commentText}`).join("\n")
       );
-      if (incoming.length > 0) setFlowOpen(true);
+      if (collected.length > 0) setFlowOpen(true);
       toast({
         title: "Facebook comments loaded",
-        description: `Imported ${incoming.length} comments via Meta Pages Graph API.`,
+        description: `Imported ${collected.length} comments via Meta Pages Graph API.`,
         type: "success",
       });
     } finally {

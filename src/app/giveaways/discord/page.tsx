@@ -440,7 +440,7 @@ export default function DiscordGiveawayPage() {
         setWheelSpinning(false);
         return;
       }
-      const display = buildWheelDisplaySlices(names, 40, [chosen.value]);
+      const display = buildWheelDisplaySlices(names, 130, [chosen.value]);
       const foundIdx = display.findIndex(
         (v) => v.trim().toLowerCase() === chosen.value.trim().toLowerCase()
       );
@@ -865,6 +865,7 @@ export default function DiscordGiveawayPage() {
 
               <PrizeWheel
                 items={parsedParticipants.map((p) => p.username)}
+                maxSlices={130}
                 rotation={wheelRotation}
                 spinning={wheelSpinning}
                 transitionDurationSec={3.2}

@@ -186,7 +186,7 @@ export default function YouTubeGiveawayPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             url: videoUrl,
-            maxPages: 5,
+            maxPages: 15,
             includeReplies,
             pageToken: appendPageToken,
           }),
@@ -218,10 +218,52 @@ export default function YouTubeGiveawayPage() {
 
         setApiConnected(true);
         const incoming = (data.comments || []) as GiveawayComment[];
-        setComments((prev) => (isLoadMore ? [...prev, ...incoming] : incoming));
-        setNextPageToken(data.nextPageToken || null);
+        const mergeUnique = (prev: GiveawayComment[], batch: GiveawayComment[]) => {
+          const seen = new Set(prev.map((c) => c.id));
+          return [...prev, ...batch.filter((c) => !seen.has(c.id))];
+        };
+
+        let mergedComments = isLoadMore
+          ? mergeUnique(comments, incoming)
+          : incoming;
+        let nextCursor: string | null = data.nextPageToken || null;
+        let totalPagesCount = Number(data.pagesFetched || 1);
+
+        // Automatically continue draining remaining pages on fresh URL fetch (up to 6,500 comments) so all comments load cleanly
+        if (!isLoadMore && nextCursor) {
+          setFetchingAll(true);
+          let autoRounds = 0;
+          while (nextCursor && autoRounds < 2) {
+            const nextRes: Response = await fetch("/api/giveaways/youtube/comments", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                url: videoUrl,
+                maxPages: 25,
+                includeReplies,
+                pageToken: nextCursor,
+              }),
+            });
+            const nextData: {
+              comments?: GiveawayComment[];
+              pagesFetched?: number;
+              nextPageToken?: string | null;
+            } = await nextRes.json();
+            if (!nextRes.ok || !Array.isArray(nextData.comments)) break;
+            mergedComments = mergeUnique(mergedComments, nextData.comments);
+            totalPagesCount += Number(nextData.pagesFetched || 1);
+            nextCursor = nextData.nextPageToken || null;
+            autoRounds += 1;
+          }
+          setFetchingAll(false);
+        }
+
+        setComments((prev) =>
+          isLoadMore ? mergeUnique(prev, incoming) : mergedComments
+        );
+        setNextPageToken(nextCursor);
         setPagesLoaded((prev) =>
-          isLoadMore ? prev + Number(data.pagesFetched || 1) : Number(data.pagesFetched || 1)
+          isLoadMore ? prev + Number(data.pagesFetched || 1) : totalPagesCount
         );
         if (typeof data.totalCommentCountStat === "number") {
           setTotalStatCount(data.totalCommentCountStat);
@@ -232,12 +274,12 @@ export default function YouTubeGiveawayPage() {
         if (data.channelId) setHostChannelId(data.channelId);
         if (data.videoThumbnail) setVideoThumbnail(data.videoThumbnail);
         if (data.channelAvatarUrl) setChannelAvatarUrl(data.channelAvatarUrl);
-        if (!isLoadMore && incoming.length > 0 && options?.autoOpenModal !== false) {
+        if (!isLoadMore && mergedComments.length > 0 && options?.autoOpenModal !== false) {
           setFlowOpen(true);
         }
         toast({
           title: isLoadMore ? "More comments loaded" : "Live comments imported",
-          description: `Loaded ${incoming.length} comments via YouTube Data API v3.`,
+          description: `Loaded ${isLoadMore ? incoming.length : mergedComments.length} comments via YouTube Data API v3.`,
           type: "success",
         });
       } catch {
@@ -249,9 +291,10 @@ export default function YouTubeGiveawayPage() {
       } finally {
         setFetching(false);
         setLoadingMore(false);
+        setFetchingAll(false);
       }
     },
-    [parsedVideoId, videoUrl, includeReplies, toast]
+    [parsedVideoId, videoUrl, includeReplies, comments, toast]
   );
 
   // Automatic fetch when a valid YouTube URL is entered (Requirement 5)
@@ -273,13 +316,13 @@ export default function YouTubeGiveawayPage() {
     setFetchingAll(true);
     try {
       let rounds = 0;
-      while (cursor && rounds < 6) {
+      while (cursor && rounds < 20) {
         const res: Response = await fetch("/api/giveaways/youtube/comments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             url: videoUrl,
-            maxPages: 10,
+            maxPages: 25,
             includeReplies,
             pageToken: cursor,
           }),
@@ -291,7 +334,10 @@ export default function YouTubeGiveawayPage() {
         } = await res.json();
         if (!res.ok || !Array.isArray(data.comments)) break;
         const incoming = data.comments as GiveawayComment[];
-        setComments((prev) => [...prev, ...incoming]);
+        setComments((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          return [...prev, ...incoming.filter((c) => !seen.has(c.id))];
+        });
         setPagesLoaded((p) => p + Number(data.pagesFetched || 1));
         cursor = data.nextPageToken || null;
         setNextPageToken(cursor);
@@ -300,7 +346,7 @@ export default function YouTubeGiveawayPage() {
       toast({
         title: "Pagination fetch complete",
         description: cursor
-          ? "Loaded up to 6,000 more comments. Click again to load further pages."
+          ? "Loaded up to 50,000 more comments. Click again to load further pages."
           : "All available YouTube comments have been imported.",
         type: "success",
       });
@@ -446,11 +492,10 @@ export default function YouTubeGiveawayPage() {
         <button
           type="button"
           onClick={() => setYtTab("comments")}
-          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all ${
-            ytTab === "comments"
-              ? "border-[#8B5CF6] bg-gradient-to-r from-[#8B5CF6]/25 to-[#FF3CAC]/20 text-[#F8FAFC] shadow-[0_8px_22px_-8px_rgba(139,92,246,0.65)]"
-              : "border-[#232D4B] bg-[#111827] text-[#A5AEC8] hover:border-[#8B5CF6]"
-          }`}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all ${ytTab === "comments"
+            ? "border-[#8B5CF6] bg-gradient-to-r from-[#8B5CF6]/25 to-[#FF3CAC]/20 text-[#F8FAFC] shadow-[0_8px_22px_-8px_rgba(139,92,246,0.65)]"
+            : "border-[#232D4B] bg-[#111827] text-[#A5AEC8] hover:border-[#8B5CF6]"
+            }`}
         >
           <MessageSquare className="h-4 w-4 text-[#00E5FF]" />
           Video / Shorts Comments Picker
@@ -458,11 +503,10 @@ export default function YouTubeGiveawayPage() {
         <button
           type="button"
           onClick={() => setYtTab("live")}
-          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all ${
-            ytTab === "live"
-              ? "border-[#FF3CAC] bg-gradient-to-r from-[#FF3CAC]/25 to-[#00E5FF]/20 text-[#F8FAFC] shadow-[0_8px_22px_-8px_rgba(255,60,172,0.65)]"
-              : "border-[#232D4B] bg-[#111827] text-[#A5AEC8] hover:border-[#FF3CAC]"
-          }`}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all ${ytTab === "live"
+            ? "border-[#FF3CAC] bg-gradient-to-r from-[#FF3CAC]/25 to-[#00E5FF]/20 text-[#F8FAFC] shadow-[0_8px_22px_-8px_rgba(255,60,172,0.65)]"
+            : "border-[#232D4B] bg-[#111827] text-[#A5AEC8] hover:border-[#FF3CAC]"
+            }`}
         >
           <Radio className="h-4 w-4 animate-pulse text-[#FF3CAC]" />
           Live Stream Chat &amp; Keyword Winner
@@ -473,546 +517,546 @@ export default function YouTubeGiveawayPage() {
         <YouTubeLiveKeywordPanel initialUrl={videoUrl} />
       ) : (
         <>
-      {apiUnconfiguredMsg && (
-        <ConfigNoticeBanner
-          title={
-            apiUnconfiguredMsg.includes("YOUTUBE_API_KEY")
-              ? "YouTube Data API v3 Key Missing"
-              : "YouTube Comment Access Notice"
-          }
-          message={apiUnconfiguredMsg}
-        />
-      )}
-
-      {/* Step 1: Video Input & Metadata */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="p-6 lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#F5F5FF]">
-              <YoutubeIcon className="h-4.5 w-4.5 text-red-400" />
-              Video Link &amp; Live Fetch
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {apiConnected === true && (
-                <Badge variant="success">
-                  <CheckCircle2 className="h-3 w-3" />
-                  YouTube API Connected
-                </Badge>
-              )}
-              {apiConnected === false && (
-                <Badge variant="danger">
-                  <XCircle className="h-3 w-3" />
-                  API Key Missing
-                </Badge>
-              )}
-              {parsedVideoId ? (
-                <Badge variant="neutral">ID: {parsedVideoId}</Badge>
-              ) : videoUrl.trim() ? (
-                <Badge variant="danger">Invalid URL</Badge>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-4">
-            <div>
-              <label
-                htmlFor="yt-url"
-                className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-              >
-                YouTube Video URL or 11-Character ID (auto-fetches on paste)
-              </label>
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <Input
-                  id="yt-url"
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                />
-                <Button
-                  onClick={() => void handleFetchComments()}
-                  disabled={fetching || !parsedVideoId}
-                  className="shrink-0"
-                >
-                  {fetching ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Search className="h-4 w-4" />
-                  )}
-                  Fetch Comments
-                </Button>
-              </div>
-              {videoChannel && (
-                <p className="mt-1.5 text-xs text-[#A78BFA]">
-                  Channel: {videoChannel}
-                </p>
-              )}
-            </div>
-
-            {(fetching || fetchingAll || comments.length > 0) && (
-              <div className="rounded-xl border border-[#302D55] bg-[#100F26] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-[#F5F5FF]">
-                    {fetching
-                      ? "Fetching comments via YouTube Data API v3..."
-                      : fetchingAll
-                        ? `Loading all remaining pages (${pagesLoaded} pages)...`
-                        : `Imported ${comments.length.toLocaleString()}${totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
-                        } comments (${pagesLoaded} page${pagesLoaded === 1 ? "" : "s"})`}
-                  </span>
-                  <span className="tabular-nums text-[#A78BFA]">
-                    {filteredPreview.length.toLocaleString()} eligible
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171632]">
-                  <div
-                    className={`h-full rounded-full bg-[#6366F1] transition-all duration-300 ${fetching || fetchingAll ? "animate-pulse" : ""
-                      }`}
-                    style={{
-                      width:
-                        fetching
-                          ? "35%"
-                          : totalStatCount && totalStatCount > 0
-                            ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
-                            : "100%",
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="yt-title"
-                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Giveaway Campaign Title
-                </label>
-                <Input
-                  id="yt-title"
-                  value={giveawayTitle}
-                  onChange={(e) => setGiveawayTitle(e.target.value)}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="yt-prize"
-                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Prize Description
-                </label>
-                <Input
-                  id="yt-prize"
-                  value={prizeTitle}
-                  onChange={(e) => setPrizeTitle(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-[#302D55] pt-4">
-              <div className="min-w-[200px]">
-                <ToggleSwitch
-                  id="yt-replies"
-                  label="Fetch Comment Replies"
-                  description="Also include thread replies"
-                  checked={includeReplies}
-                  onChange={setIncludeReplies}
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowCsvBox((v) => !v)}
-              >
-                <Upload className="h-3.5 w-3.5" />
-                {showCsvBox ? "Hide CSV Fallback" : "CSV Fallback"}
-              </Button>
-              <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-[#A5A4C4]">
-                {nextPageToken && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={loadingMore || fetchingAll}
-                      onClick={() => handleFetchComments(nextPageToken)}
-                    >
-                      {loadingMore ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : null}
-                      Load Next Batch
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={loadingMore || fetchingAll}
-                      onClick={handleFetchAllRemaining}
-                    >
-                      {fetchingAll ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : null}
-                      Fetch All Pages
-                    </Button>
-                  </>
-                )}
-              </span>
-            </div>
-
-            {showCsvBox && (
-              <div className="space-y-2 rounded-lg border border-[#302D55] bg-[#100F26] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="yt-csv"
-                    className="block text-xs font-medium text-[#A5A4C4]"
-                  >
-                    Upload CSV or paste exported rows (`@username, comment text`)
-                  </label>
-                  <input
-                    type="file"
-                    accept=".csv,.txt"
-                    onChange={handleFileUpload}
-                    className="text-xs text-[#A5A4C4]"
-                  />
-                </div>
-                <Textarea
-                  id="yt-csv"
-                  rows={4}
-                  value={csvText}
-                  onChange={(e) => setCsvText(e.target.value)}
-                  placeholder="@PlayerOne, Comment text"
-                />
-                <Button size="sm" onClick={handleParseCsv}>
-                  Apply CSV File
-                </Button>
-              </div>
-            )}
-          </div>
-        </Card>
-
-        {/* Filter Rules & Draw Controls */}
-        <Card className="flex flex-col justify-between p-6">
-          <div>
-            <h2 className="font-display text-base font-semibold text-[#F5F5FF]">
-              Filter Rules
-            </h2>
-
-            <div className="mt-4 space-y-4">
-              <div>
-                <label
-                  htmlFor="yt-keyword"
-                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Required Keyword (Optional)
-                </label>
-                <Input
-                  id="yt-keyword"
-                  value={requiredKeyword}
-                  onChange={(e) => setRequiredKeyword(e.target.value)}
-                  placeholder="Leave blank for all comments"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="yt-winners"
-                    className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                  >
-                    Winners
-                  </label>
-                  <Input
-                    id="yt-winners"
-                    type="number"
-                    min={1}
-                    max={25}
-                    value={winnerCount}
-                    onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="yt-min-mentions"
-                    className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                  >
-                    Min @Mentions
-                  </label>
-                  <Select
-                    id="yt-min-mentions"
-                    value={minMentions}
-                    onChange={(e) => setMinMentions(Number(e.target.value))}
-                  >
-                    <option value={0}>Any (0+)</option>
-                    <option value={1}>1+ @mention</option>
-                    <option value={2}>2+ @mentions</option>
-                    <option value={3}>3+ @mentions</option>
-                  </Select>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="yt-min-comments"
-                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Min Comments per User
-                </label>
-                <Select
-                  id="yt-min-comments"
-                  value={minComments}
-                  onChange={(e) => setMinComments(Number(e.target.value))}
-                >
-                  <option value={1}>At least 1 comment</option>
-                  <option value={2}>At least 2 comments</option>
-                  <option value={3}>At least 3 comments</option>
-                  <option value={5}>At least 5 comments</option>
-                </Select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="yt-exclude-users"
-                  className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
-                >
-                  Exclude Usernames (Optional)
-                </label>
-                <Input
-                  id="yt-exclude-users"
-                  value={excludedUsersText}
-                  onChange={(e) => setExcludedUsersText(e.target.value)}
-                  placeholder="@bot_user, @spam_acc"
-                />
-              </div>
-
-              <ToggleSwitch
-                id="yt-dedupe"
-                label="Unique users only"
-                description="Count one entry per channel"
-                checked={deduplicateUsers}
-                onChange={setDeduplicateUsers}
-              />
-
-              <ToggleSwitch
-                id="yt-exclude"
-                label="Exclude past winners"
-                description="Skip users who won earlier"
-                checked={excludePreviousWinners}
-                onChange={setExcludePreviousWinners}
-              />
-            </div>
-          </div>
-
-          <div className="mt-6 border-t border-[#302D55] pt-4">
-            <div className="mb-3 flex items-center justify-between text-xs">
-              <span className="text-[#A5A4C4]">Eligible Pool</span>
-              <span className="font-semibold text-[#A78BFA]">
-                {filteredPreview.length} / {comments.length}
-              </span>
-            </div>
-            <div className="space-y-2">
-              <Button
-                onClick={() => setFlowOpen(true)}
-                disabled={filteredPreview.length === 0}
-                size="lg"
-                className="w-full"
-              >
-                <Sparkles className="h-4 w-4" />
-                Launch Giveaway Popup &amp; Plot IDs
-              </Button>
-              <Button
-                variant="outline"
-                onClick={handlePickWinner}
-                disabled={drawing || filteredPreview.length === 0}
-                size="sm"
-                className="w-full"
-              >
-                {drawing ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Quick Drawing...
-                  </>
-                ) : (
-                  "Quick Draw Without Popup"
-                )}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Animated Winner Reveal Stage */}
-      {drawing && (
-        <Card className="border-[#A78BFA]/60 bg-[#171632] p-10 text-center">
-          <p className="text-xs font-semibold tracking-[0.22em] text-[#A78BFA] uppercase">
-            Server-Side Cryptographic Selection
-          </p>
-          <motion.p
-            key={rollingName}
-            initial={{ opacity: 0.4, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="font-display mt-3 text-4xl font-semibold text-[#F5F5FF]"
-          >
-            {rollingName || "Shuffling Pool..."}
-          </motion.p>
-        </Card>
-      )}
-
-      {drawResult && <WinnerCertificateCard draw={drawResult} triggerConfetti />}
-
-      {/* Imported Comments Table */}
-      <Card className="p-6">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
-              Eligible Comment Pool ({filteredPreview.length})
-            </h2>
-            <p className="text-xs text-[#A5A4C4]">
-              Source: {dataSource.replace("_", " ")} · Deduplication{" "}
-              {deduplicateUsers ? "enabled" : "off"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {filteredPreview.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  triggerCsvDownload(
-                    `youtube-participants-${parsedVideoId || "export"}.csv`,
-                    ["Username", "Comment", "Timestamp", "ChannelID", "ProfileURL", "CommentURL", "Type"],
-                    filteredPreview.map((c) => [
-                      c.username,
-                      c.commentText,
-                      c.commentedAt,
-                      c.authorChannelId || c.platformAccountId || "",
-                      c.profileUrl || "",
-                      c.directCommentUrl || "",
-                      c.isReply ? "Reply" : "TopComment",
-                    ])
-                  )
-                }
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export CSV
-              </Button>
-            )}
-            <div className="w-full sm:w-64">
-              <Input
-                aria-label="Filter loaded comments"
-                placeholder="Search username or text..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          {filteredPreview.length === 0 ? (
-            <EmptyState
-              icon={<Users className="h-5 w-5" />}
-              title={fetching ? "Importing Comments..." : "No Comments Loaded Yet"}
-              description="Paste any public YouTube video or Shorts URL above — comments load automatically from YouTube Data API v3."
+          {apiUnconfiguredMsg && (
+            <ConfigNoticeBanner
+              title={
+                apiUnconfiguredMsg.includes("YOUTUBE_API_KEY")
+                  ? "YouTube Data API v3 Key Missing"
+                  : "YouTube Comment Access Notice"
+              }
+              message={apiUnconfiguredMsg}
             />
-          ) : (
-            <div className="max-h-96 overflow-auto rounded-xl border border-[#302D55]">
-              <table className="w-full min-w-[540px] text-left text-sm">
-                <thead className="sticky top-0 border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">
-                      Creator / Channel
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Comment
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Time
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right">
-                      Direct Link
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#302D55] bg-[#100F26]">
-                  {filteredPreview.map((c) => (
-                    <tr key={c.id} className="hover:bg-[#1D1B3B]/60">
-                      <td className="px-4 py-3 font-medium text-[#F5F5FF]">
-                        <div className="flex items-center gap-2">
-                          <span>{c.username}</span>
-                          {c.isReply && (
-                            <Badge variant="neutral">
-                              <MessageSquare className="h-2.5 w-2.5" />
-                              Reply
-                            </Badge>
-                          )}
-                        </div>
-                        {(c.authorChannelId || c.platformAccountId) && (
-                          <div className="font-mono text-[10px] text-[#A78BFA]">
-                            ID: {c.authorChannelId || c.platformAccountId}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-[#A5A4C4]">
-                        {c.commentText}
-                      </td>
-                      <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-[#A5A4C4]">
-                        {formatShortDate(c.commentedAt)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end gap-1.5">
-                          {c.directCommentUrl && (
-                            <a
-                              href={c.directCommentUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#A78BFA] hover:border-[#6366F1]"
-                            >
-                              Comment
-                              <ExternalLink className="h-2.5 w-2.5" />
-                            </a>
-                          )}
-                          {c.profileUrl && (
-                            <a
-                              href={c.profileUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#F5F5FF] hover:border-[#6366F1]"
-                            >
-                              Channel
-                              <ExternalLink className="h-2.5 w-2.5" />
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           )}
-        </div>
-      </Card>
 
-      <GiveawayFlowModal
-        open={flowOpen}
-        onClose={() => setFlowOpen(false)}
-        platform="youtube"
-        giveawayTitle={giveawayTitle}
-        prizeTitle={prizeTitle}
-        sourceUrl={videoUrl}
-        hostUsername={videoChannel || "@YouTubeCreator"}
-        hostChannelId={hostChannelId}
-        hostAvatarUrl={channelAvatarUrl}
-        thumbnailUrl={videoThumbnail}
-        comments={comments}
-        dataSource={dataSource}
-        initialWinnerCount={winnerCount}
-        initialKeyword={requiredKeyword}
-        initialMinMentions={minMentions}
-        initialMinComments={minComments}
-        initialExcludedUsers={excludedUsersList}
-        initialDeduplicate={deduplicateUsers}
-        initialExcludePrevious={excludePreviousWinners}
-        onDrawCompleted={(d) => setDrawResult(d)}
-      />
+          {/* Step 1: Video Input & Metadata */}
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card className="p-6 lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#F5F5FF]">
+                  <YoutubeIcon className="h-4.5 w-4.5 text-red-400" />
+                  Video Link &amp; Live Fetch
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  {apiConnected === true && (
+                    <Badge variant="success">
+                      <CheckCircle2 className="h-3 w-3" />
+                      YouTube API Connected
+                    </Badge>
+                  )}
+                  {apiConnected === false && (
+                    <Badge variant="danger">
+                      <XCircle className="h-3 w-3" />
+                      API Key Missing
+                    </Badge>
+                  )}
+                  {parsedVideoId ? (
+                    <Badge variant="neutral">ID: {parsedVideoId}</Badge>
+                  ) : videoUrl.trim() ? (
+                    <Badge variant="danger">Invalid URL</Badge>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                <div>
+                  <label
+                    htmlFor="yt-url"
+                    className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                  >
+                    YouTube Video URL or 11-Character ID (auto-fetches on paste)
+                  </label>
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <Input
+                      id="yt-url"
+                      value={videoUrl}
+                      onChange={(e) => setVideoUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                    />
+                    <Button
+                      onClick={() => void handleFetchComments()}
+                      disabled={fetching || !parsedVideoId}
+                      className="shrink-0"
+                    >
+                      {fetching ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                      Fetch Comments
+                    </Button>
+                  </div>
+                  {videoChannel && (
+                    <p className="mt-1.5 text-xs text-[#A78BFA]">
+                      Channel: {videoChannel}
+                    </p>
+                  )}
+                </div>
+
+                {(fetching || fetchingAll || comments.length > 0) && (
+                  <div className="rounded-xl border border-[#302D55] bg-[#100F26] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[#F5F5FF]">
+                        {fetching
+                          ? "Fetching comments via YouTube Data API v3..."
+                          : fetchingAll
+                            ? `Loading all remaining pages (${pagesLoaded} pages)...`
+                            : `Imported ${comments.length.toLocaleString()}${totalStatCount ? ` / ~${totalStatCount.toLocaleString()}` : ""
+                            } comments (${pagesLoaded} page${pagesLoaded === 1 ? "" : "s"})`}
+                      </span>
+                      <span className="tabular-nums text-[#A78BFA]">
+                        {filteredPreview.length.toLocaleString()} eligible
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171632]">
+                      <div
+                        className={`h-full rounded-full bg-[#6366F1] transition-all duration-300 ${fetching || fetchingAll ? "animate-pulse" : ""
+                          }`}
+                        style={{
+                          width:
+                            fetching
+                              ? "35%"
+                              : totalStatCount && totalStatCount > 0
+                                ? `${Math.min(100, Math.round((comments.length / totalStatCount) * 100))}%`
+                                : "100%",
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="yt-title"
+                      className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                    >
+                      Giveaway Campaign Title
+                    </label>
+                    <Input
+                      id="yt-title"
+                      value={giveawayTitle}
+                      onChange={(e) => setGiveawayTitle(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="yt-prize"
+                      className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                    >
+                      Prize Description
+                    </label>
+                    <Input
+                      id="yt-prize"
+                      value={prizeTitle}
+                      onChange={(e) => setPrizeTitle(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-[#302D55] pt-4">
+                  <div className="min-w-[200px]">
+                    <ToggleSwitch
+                      id="yt-replies"
+                      label="Fetch Comment Replies"
+                      description="Also include thread replies"
+                      checked={includeReplies}
+                      onChange={setIncludeReplies}
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowCsvBox((v) => !v)}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {showCsvBox ? "Hide CSV Fallback" : "CSV Fallback"}
+                  </Button>
+                  <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-[#A5A4C4]">
+                    {nextPageToken && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={loadingMore || fetchingAll}
+                          onClick={() => handleFetchComments(nextPageToken)}
+                        >
+                          {loadingMore ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : null}
+                          Load Next Batch
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={loadingMore || fetchingAll}
+                          onClick={handleFetchAllRemaining}
+                        >
+                          {fetchingAll ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : null}
+                          Fetch All Pages
+                        </Button>
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                {showCsvBox && (
+                  <div className="space-y-2 rounded-lg border border-[#302D55] bg-[#100F26] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="yt-csv"
+                        className="block text-xs font-medium text-[#A5A4C4]"
+                      >
+                        Upload CSV or paste exported rows (`@username, comment text`)
+                      </label>
+                      <input
+                        type="file"
+                        accept=".csv,.txt"
+                        onChange={handleFileUpload}
+                        className="text-xs text-[#A5A4C4]"
+                      />
+                    </div>
+                    <Textarea
+                      id="yt-csv"
+                      rows={4}
+                      value={csvText}
+                      onChange={(e) => setCsvText(e.target.value)}
+                      placeholder="@PlayerOne, Comment text"
+                    />
+                    <Button size="sm" onClick={handleParseCsv}>
+                      Apply CSV File
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            {/* Filter Rules & Draw Controls */}
+            <Card className="flex flex-col justify-between p-6">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#F5F5FF]">
+                  Filter Rules
+                </h2>
+
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <label
+                      htmlFor="yt-keyword"
+                      className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                    >
+                      Required Keyword (Optional)
+                    </label>
+                    <Input
+                      id="yt-keyword"
+                      value={requiredKeyword}
+                      onChange={(e) => setRequiredKeyword(e.target.value)}
+                      placeholder="Leave blank for all comments"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="yt-winners"
+                        className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                      >
+                        Winners
+                      </label>
+                      <Input
+                        id="yt-winners"
+                        type="number"
+                        min={1}
+                        max={25}
+                        value={winnerCount}
+                        onChange={(e) => setWinnerCount(Number(e.target.value || 1))}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="yt-min-mentions"
+                        className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                      >
+                        Min @Mentions
+                      </label>
+                      <Select
+                        id="yt-min-mentions"
+                        value={minMentions}
+                        onChange={(e) => setMinMentions(Number(e.target.value))}
+                      >
+                        <option value={0}>Any (0+)</option>
+                        <option value={1}>1+ @mention</option>
+                        <option value={2}>2+ @mentions</option>
+                        <option value={3}>3+ @mentions</option>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="yt-min-comments"
+                      className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                    >
+                      Min Comments per User
+                    </label>
+                    <Select
+                      id="yt-min-comments"
+                      value={minComments}
+                      onChange={(e) => setMinComments(Number(e.target.value))}
+                    >
+                      <option value={1}>At least 1 comment</option>
+                      <option value={2}>At least 2 comments</option>
+                      <option value={3}>At least 3 comments</option>
+                      <option value={5}>At least 5 comments</option>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="yt-exclude-users"
+                      className="mb-1.5 block text-xs font-medium text-[#A5A4C4]"
+                    >
+                      Exclude Usernames (Optional)
+                    </label>
+                    <Input
+                      id="yt-exclude-users"
+                      value={excludedUsersText}
+                      onChange={(e) => setExcludedUsersText(e.target.value)}
+                      placeholder="@bot_user, @spam_acc"
+                    />
+                  </div>
+
+                  <ToggleSwitch
+                    id="yt-dedupe"
+                    label="Unique users only"
+                    description="Count one entry per channel"
+                    checked={deduplicateUsers}
+                    onChange={setDeduplicateUsers}
+                  />
+
+                  <ToggleSwitch
+                    id="yt-exclude"
+                    label="Exclude past winners"
+                    description="Skip users who won earlier"
+                    checked={excludePreviousWinners}
+                    onChange={setExcludePreviousWinners}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 border-t border-[#302D55] pt-4">
+                <div className="mb-3 flex items-center justify-between text-xs">
+                  <span className="text-[#A5A4C4]">Eligible Pool</span>
+                  <span className="font-semibold text-[#A78BFA]">
+                    {filteredPreview.length} / {comments.length}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  <Button
+                    onClick={() => setFlowOpen(true)}
+                    disabled={filteredPreview.length === 0}
+                    size="lg"
+                    className="w-full"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Launch Giveaway Popup &amp; Plot IDs
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handlePickWinner}
+                    disabled={drawing || filteredPreview.length === 0}
+                    size="sm"
+                    className="w-full"
+                  >
+                    {drawing ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Quick Drawing...
+                      </>
+                    ) : (
+                      "Quick Draw Without Popup"
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Animated Winner Reveal Stage */}
+          {drawing && (
+            <Card className="border-[#A78BFA]/60 bg-[#171632] p-10 text-center">
+              <p className="text-xs font-semibold tracking-[0.22em] text-[#A78BFA] uppercase">
+                Server-Side Cryptographic Selection
+              </p>
+              <motion.p
+                key={rollingName}
+                initial={{ opacity: 0.4, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="font-display mt-3 text-4xl font-semibold text-[#F5F5FF]"
+              >
+                {rollingName || "Shuffling Pool..."}
+              </motion.p>
+            </Card>
+          )}
+
+          {drawResult && <WinnerCertificateCard draw={drawResult} triggerConfetti />}
+
+          {/* Imported Comments Table */}
+          <Card className="p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#F5F5FF]">
+                  Eligible Comment Pool ({filteredPreview.length})
+                </h2>
+                <p className="text-xs text-[#A5A4C4]">
+                  Source: {dataSource.replace("_", " ")} · Deduplication{" "}
+                  {deduplicateUsers ? "enabled" : "off"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {filteredPreview.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      triggerCsvDownload(
+                        `youtube-participants-${parsedVideoId || "export"}.csv`,
+                        ["Username", "Comment", "Timestamp", "ChannelID", "ProfileURL", "CommentURL", "Type"],
+                        filteredPreview.map((c) => [
+                          c.username,
+                          c.commentText,
+                          c.commentedAt,
+                          c.authorChannelId || c.platformAccountId || "",
+                          c.profileUrl || "",
+                          c.directCommentUrl || "",
+                          c.isReply ? "Reply" : "TopComment",
+                        ])
+                      )
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV
+                  </Button>
+                )}
+                <div className="w-full sm:w-64">
+                  <Input
+                    aria-label="Filter loaded comments"
+                    placeholder="Search username or text..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              {filteredPreview.length === 0 ? (
+                <EmptyState
+                  icon={<Users className="h-5 w-5" />}
+                  title={fetching ? "Importing Comments..." : "No Comments Loaded Yet"}
+                  description="Paste any public YouTube video or Shorts URL above — comments load automatically from YouTube Data API v3."
+                />
+              ) : (
+                <div className="max-h-96 overflow-auto rounded-xl border border-[#302D55]">
+                  <table className="w-full min-w-[540px] text-left text-sm">
+                    <thead className="sticky top-0 border-b border-[#302D55] bg-[#171632] text-xs text-[#A5A4C4] uppercase">
+                      <tr>
+                        <th scope="col" className="px-4 py-3">
+                          Creator / Channel
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Comment
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Time
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          Direct Link
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#302D55] bg-[#100F26]">
+                      {filteredPreview.map((c) => (
+                        <tr key={c.id} className="hover:bg-[#1D1B3B]/60">
+                          <td className="px-4 py-3 font-medium text-[#F5F5FF]">
+                            <div className="flex items-center gap-2">
+                              <span>{c.username}</span>
+                              {c.isReply && (
+                                <Badge variant="neutral">
+                                  <MessageSquare className="h-2.5 w-2.5" />
+                                  Reply
+                                </Badge>
+                              )}
+                            </div>
+                            {(c.authorChannelId || c.platformAccountId) && (
+                              <div className="font-mono text-[10px] text-[#A78BFA]">
+                                ID: {c.authorChannelId || c.platformAccountId}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-[#A5A4C4]">
+                            {c.commentText}
+                          </td>
+                          <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-[#A5A4C4]">
+                            {formatShortDate(c.commentedAt)}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex justify-end gap-1.5">
+                              {c.directCommentUrl && (
+                                <a
+                                  href={c.directCommentUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#A78BFA] hover:border-[#6366F1]"
+                                >
+                                  Comment
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                              {c.profileUrl && (
+                                <a
+                                  href={c.profileUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#302D55] bg-[#171632] px-2 py-1 text-[11px] text-[#F5F5FF] hover:border-[#6366F1]"
+                                >
+                                  Channel
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          <GiveawayFlowModal
+            open={flowOpen}
+            onClose={() => setFlowOpen(false)}
+            platform="youtube"
+            giveawayTitle={giveawayTitle}
+            prizeTitle={prizeTitle}
+            sourceUrl={videoUrl}
+            hostUsername={videoChannel || "@YouTubeCreator"}
+            hostChannelId={hostChannelId}
+            hostAvatarUrl={channelAvatarUrl}
+            thumbnailUrl={videoThumbnail}
+            comments={comments}
+            dataSource={dataSource}
+            initialWinnerCount={winnerCount}
+            initialKeyword={requiredKeyword}
+            initialMinMentions={minMentions}
+            initialMinComments={minComments}
+            initialExcludedUsers={excludedUsersList}
+            initialDeduplicate={deduplicateUsers}
+            initialExcludePrevious={excludePreviousWinners}
+            onDrawCompleted={(d) => setDrawResult(d)}
+          />
         </>
       )}
     </AppShell>

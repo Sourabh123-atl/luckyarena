@@ -96,29 +96,51 @@ export async function POST(request: Request) {
 
     if (mode === "reactions" && messageId) {
       const encodedEmoji = encodeURIComponent(emoji);
-      const res = await fetchWithRetry(
-        `https://discord.com/api/v10/channels/${encodeURIComponent(
-          channelId
-        )}/messages/${encodeURIComponent(
-          messageId
-        )}/reactions/${encodedEmoji}?limit=100`,
-        { headers }
-      );
+      const allUsers: DiscordAuthor[] = [];
+      const seenUserIds = new Set<string>();
+      let afterId: string | undefined;
+      let pagesFetched = 0;
 
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !Array.isArray(data)) {
-        return NextResponse.json(
-          {
-            configured: true,
-            error:
-              data?.message ||
-              `Discord API error (${res.status}) while loading reactions.`,
-          },
-          { status: res.status === 401 ? 401 : 502 }
+      while (pagesFetched < 15) {
+        const qp = new URLSearchParams({ limit: "100" });
+        if (afterId) qp.set("after", afterId);
+
+        const res = await fetchWithRetry(
+          `https://discord.com/api/v10/channels/${encodeURIComponent(
+            channelId
+          )}/messages/${encodeURIComponent(
+            messageId
+          )}/reactions/${encodedEmoji}?${qp.toString()}`,
+          { headers }
         );
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !Array.isArray(data)) {
+          if (pagesFetched > 0) break;
+          return NextResponse.json(
+            {
+              configured: true,
+              error:
+                data?.message ||
+                `Discord API error (${res.status}) while loading reactions.`,
+            },
+            { status: res.status === 401 ? 401 : 502 }
+          );
+        }
+
+        const batch = data as DiscordAuthor[];
+        for (const u of batch) {
+          if (!u?.id || seenUserIds.has(u.id)) continue;
+          seenUserIds.add(u.id);
+          allUsers.push(u);
+        }
+        pagesFetched += 1;
+        if (batch.length < 100) break;
+        afterId = batch[batch.length - 1]?.id;
+        if (!afterId) break;
       }
 
-      const comments: GiveawayComment[] = (data as DiscordAuthor[])
+      const comments: GiveawayComment[] = allUsers
         .filter((u) => !u.bot)
         .map((u) => ({
           id: `dc-react-${u.id}`,
@@ -137,32 +159,55 @@ export async function POST(request: Request) {
         mode: "reactions",
         channelId,
         messageId,
+        pagesFetched,
         comments,
         dataSource: "official_api",
       });
     }
 
-    const msgRes = await fetchWithRetry(
-      `https://discord.com/api/v10/channels/${encodeURIComponent(
-        channelId
-      )}/messages?limit=100`,
-      { headers }
-    );
-    const msgData = await msgRes.json().catch(() => null);
+    const allMessages: DiscordMessage[] = [];
+    const seenMessageIds = new Set<string>();
+    let beforeId: string | undefined;
+    let pagesFetched = 0;
 
-    if (!msgRes.ok || !Array.isArray(msgData)) {
-      return NextResponse.json(
-        {
-          configured: true,
-          error:
-            msgData?.message ||
-            `Discord API error (${msgRes.status}) while reading channel messages.`,
-        },
-        { status: msgRes.status === 401 ? 401 : 502 }
+    while (pagesFetched < 15) {
+      const qp = new URLSearchParams({ limit: "100" });
+      if (beforeId) qp.set("before", beforeId);
+
+      const msgRes = await fetchWithRetry(
+        `https://discord.com/api/v10/channels/${encodeURIComponent(
+          channelId
+        )}/messages?${qp.toString()}`,
+        { headers }
       );
+      const msgData = await msgRes.json().catch(() => null);
+
+      if (!msgRes.ok || !Array.isArray(msgData)) {
+        if (pagesFetched > 0) break;
+        return NextResponse.json(
+          {
+            configured: true,
+            error:
+              msgData?.message ||
+              `Discord API error (${msgRes.status}) while reading channel messages.`,
+          },
+          { status: msgRes.status === 401 ? 401 : 502 }
+        );
+      }
+
+      const batch = msgData as DiscordMessage[];
+      for (const m of batch) {
+        if (!m?.id || seenMessageIds.has(m.id)) continue;
+        seenMessageIds.add(m.id);
+        allMessages.push(m);
+      }
+      pagesFetched += 1;
+      if (batch.length < 100) break;
+      beforeId = batch[batch.length - 1]?.id;
+      if (!beforeId) break;
     }
 
-    const comments: GiveawayComment[] = (msgData as DiscordMessage[])
+    const comments: GiveawayComment[] = allMessages
       .filter((m) => !m.author?.bot && (m.content || "").trim().length > 0)
       .map((m) => ({
         id: m.id,
@@ -180,6 +225,7 @@ export async function POST(request: Request) {
       configured: true,
       mode: "messages",
       channelId,
+      pagesFetched,
       comments,
       dataSource: "official_api",
     });
