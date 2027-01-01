@@ -15,6 +15,7 @@ export interface DrawOptions {
   prizesByRank?: string[];
   excludeUsernames?: string[];
   requireSubscriberOnly?: boolean;
+  strictPublicSubscribersOnly?: boolean;
 }
 
 export interface DrawExecutionResult {
@@ -56,6 +57,7 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     prizesByRank = [],
     excludeUsernames = [],
     requireSubscriberOnly = false,
+    strictPublicSubscribersOnly = false,
   } = options;
 
   const excludedSet = new Set(
@@ -96,7 +98,10 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
       filteredByMentionsCount += 1;
       return false;
     }
-    if (requireSubscriberOnly && p.isSubscriber === false) return false;
+    if (requireSubscriberOnly) {
+      if (p.isSubscriber === false) return false;
+      if (strictPublicSubscribersOnly && p.isSubscriber !== true) return false;
+    }
     return true;
   });
 

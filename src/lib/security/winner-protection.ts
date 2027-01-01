@@ -36,6 +36,7 @@ export interface ProtectedDrawParams {
   prizesByRank?: string[];
   excludePreviousWinners: boolean;
   requireSubscriberOnly: boolean;
+  strictPublicSubscribersOnly?: boolean;
   dataSource: "official_api" | "csv_import" | "manual_entry" | "sample_dataset";
   rules?: Partial<GiveawayRuleConfig>;
 }
@@ -152,7 +153,10 @@ export async function runProtectedDraw(
       if (minMentionsReq > 0 && countMentionsInText(c.commentText) < minMentionsReq) {
         continue;
       }
-      if (params.requireSubscriberOnly && c.isSubscriber === false) continue;
+      if (params.requireSubscriberOnly) {
+        if (c.isSubscriber === false) continue;
+        if (params.strictPublicSubscribersOnly && c.isSubscriber !== true) continue;
+      }
       const key = c.platformAccountId || c.authorChannelId || h;
       preCounts.set(key, (preCounts.get(key) || 0) + 1);
     }
@@ -207,6 +211,36 @@ export async function runProtectedDraw(
         createdAt: nowIso,
       });
       continue;
+    }
+
+    if (params.requireSubscriberOnly) {
+      if (comment.isSubscriber === false) {
+        exclusions.push({
+          id: `excl-${randomUUID().slice(0, 8)}`,
+          giveawayId,
+          snapshotId,
+          userId: comment.userId,
+          handle: comment.username,
+          reasonCode: "NOT_SUBSCRIBED_TO_HOST",
+          reasonDetail: "Excluded because user is confirmed not subscribed to the host channel.",
+          createdAt: nowIso,
+        });
+        continue;
+      }
+      if (params.strictPublicSubscribersOnly && comment.isSubscriber !== true) {
+        exclusions.push({
+          id: `excl-${randomUUID().slice(0, 8)}`,
+          giveawayId,
+          snapshotId,
+          userId: comment.userId,
+          handle: comment.username,
+          reasonCode: "SUBSCRIPTION_PRIVATE_UNVERIFIED",
+          reasonDetail:
+            "Excluded under Strict Public Subscribers mode (user subscriptions are private/unverified).",
+          createdAt: nowIso,
+        });
+        continue;
+      }
     }
 
     if (excludedWinnerSet.has(normHandle)) {
@@ -319,6 +353,7 @@ export async function runProtectedDraw(
     prizesByRank: params.prizesByRank || [],
     excludeUsernames: [],
     requireSubscriberOnly: params.requireSubscriberOnly,
+    strictPublicSubscribersOnly: Boolean(params.strictPublicSubscribersOnly),
   });
 
   if (result.eligibleParticipants.length === 0 || result.winners.length === 0) {

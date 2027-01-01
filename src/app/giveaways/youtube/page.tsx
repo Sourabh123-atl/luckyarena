@@ -6,12 +6,15 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Info,
   Loader2,
   MessageSquare,
   Radio,
   Search,
   Sparkles,
+  ThumbsUp,
   Upload,
+  UserCheck,
   Users,
   XCircle,
 } from "lucide-react";
@@ -52,8 +55,18 @@ export default function YouTubeGiveawayPage() {
   const [fetchingAll, setFetchingAll] = React.useState(false);
   const [nextPageToken, setNextPageToken] = React.useState<string | null>(null);
   const [totalStatCount, setTotalStatCount] = React.useState<number | null>(null);
+  const [videoLikeCountStat, setVideoLikeCountStat] = React.useState<number | null>(null);
   const [pagesLoaded, setPagesLoaded] = React.useState(0);
   const [includeReplies, setIncludeReplies] = React.useState(false);
+  const [requireSubscriberOnly, setRequireSubscriberOnly] = React.useState(false);
+  const [strictPublicSubscribersOnly, setStrictPublicSubscribersOnly] = React.useState(false);
+  const [checkingSubscribers, setCheckingSubscribers] = React.useState(false);
+  const [subVerifySummary, setSubVerifySummary] = React.useState<{
+    checked: number;
+    subscribed: number;
+    notSubscribed: number;
+    privateSubs: number;
+  } | null>(null);
   const [videoChannel, setVideoChannel] = React.useState<string | null>(null);
   const [hostChannelId, setHostChannelId] = React.useState<string | undefined>(undefined);
   const [videoThumbnail, setVideoThumbnail] = React.useState<string | undefined>(undefined);
@@ -117,6 +130,10 @@ export default function YouTubeGiveawayPage() {
         const mentions = c.commentText.match(/(?:^|\s)@[a-zA-Z0-9._]{2,}/g);
         if ((mentions ? mentions.length : 0) < minMentions) continue;
       }
+      if (requireSubscriberOnly) {
+        if (c.isSubscriber === false) continue;
+        if (strictPublicSubscribersOnly && c.isSubscriber !== true) continue;
+      }
       matched.push(c);
     }
 
@@ -143,9 +160,11 @@ export default function YouTubeGiveawayPage() {
     const list: GiveawayComment[] = [];
     for (const c of minCountFiltered) {
       const key = c.username.trim().toLowerCase().replace(/^@/, "");
+      const acctId = (c.platformAccountId || c.authorChannelId || "").trim().toLowerCase();
       if (deduplicateUsers) {
-        if (seen.has(key)) continue;
-        seen.add(key);
+        if (seen.has(`u:${key}`) || (acctId && seen.has(`id:${acctId}`))) continue;
+        seen.add(`u:${key}`);
+        if (acctId) seen.add(`id:${acctId}`);
       }
       if (
         searchQuery.trim() &&
@@ -165,7 +184,115 @@ export default function YouTubeGiveawayPage() {
     excludedUsersList,
     deduplicateUsers,
     searchQuery,
+    requireSubscriberOnly,
+    strictPublicSubscribersOnly,
   ]);
+
+  const handleVerifySubscribers = React.useCallback(
+    async (sourceComments?: GiveawayComment[], targetHostId?: string) => {
+      const activeComments = sourceComments || comments;
+      const hostId = targetHostId || hostChannelId;
+      if (!hostId || activeComments.length === 0) return;
+
+      const uncheckedIds = Array.from(
+        new Set(
+          activeComments
+            .filter((c) => !c.subscriptionStatus)
+            .map((c) => c.authorChannelId || c.platformAccountId || "")
+            .filter((id) => id.startsWith("UC"))
+        )
+      );
+
+      if (uncheckedIds.length === 0) return;
+      setCheckingSubscribers(true);
+      try {
+        const mergedMap: Record<
+          string,
+          {
+            status:
+              | "subscribed"
+              | "not_subscribed"
+              | "private_subscriptions"
+              | "unavailable";
+            isSubscriber?: boolean;
+          }
+        > = {};
+
+        for (let i = 0; i < uncheckedIds.length; i += 100) {
+          const batch = uncheckedIds.slice(i, i + 100);
+          const res = await fetch("/api/giveaways/youtube/verify-subscribers", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              hostChannelId: hostId,
+              channelIds: batch,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            toast({
+              title: "Subscription check failed",
+              description: data.error || "Unable to query YouTube subscriptions.",
+              type: "error",
+            });
+            break;
+          }
+          if (data.results) {
+            Object.assign(mergedMap, data.results);
+          }
+          if (data.summary?.quotaExceeded) {
+            toast({
+              title: "YouTube API quota reached",
+              description: "Verified as many commenters as quota allowed.",
+              type: "info",
+            });
+            break;
+          }
+        }
+
+        setComments((prev) => {
+          const next = prev.map((c) => {
+            const chId = c.authorChannelId || c.platformAccountId || "";
+            const found = chId ? mergedMap[chId] : undefined;
+            if (!found) return c;
+            return {
+              ...c,
+              subscriptionStatus: found.status,
+              isSubscriber: found.isSubscriber,
+            };
+          });
+
+          const uniqueByChannel = new Map<string, GiveawayComment>();
+          for (const item of next) {
+            const chId = item.authorChannelId || item.platformAccountId || item.id;
+            if (!uniqueByChannel.has(chId)) uniqueByChannel.set(chId, item);
+          }
+          let subscribed = 0;
+          let notSubscribed = 0;
+          let privateSubs = 0;
+          let checked = 0;
+          for (const u of uniqueByChannel.values()) {
+            if (!u.subscriptionStatus) continue;
+            checked += 1;
+            if (u.subscriptionStatus === "subscribed") subscribed += 1;
+            else if (u.subscriptionStatus === "not_subscribed") notSubscribed += 1;
+            else if (u.subscriptionStatus === "private_subscriptions") privateSubs += 1;
+          }
+          setSubVerifySummary({ checked, subscribed, notSubscribed, privateSubs });
+          return next;
+        });
+
+        toast({
+          title: "Subscription check finished",
+          description: "Verified public YouTube channel subscriptions for commenters.",
+          type: "success",
+        });
+      } finally {
+        setCheckingSubscribers(false);
+      }
+    },
+    [comments, hostChannelId, toast]
+  );
 
   const handleFetchComments = React.useCallback(
     async (appendPageToken?: string, options?: { autoOpenModal?: boolean }) => {
@@ -268,12 +395,21 @@ export default function YouTubeGiveawayPage() {
         if (typeof data.totalCommentCountStat === "number") {
           setTotalStatCount(data.totalCommentCountStat);
         }
+        if (typeof data.videoLikeCountStat === "number") {
+          setVideoLikeCountStat(data.videoLikeCountStat);
+        }
+        if (!isLoadMore) {
+          setSubVerifySummary(null);
+        }
         setDataSource("official_api");
         if (data.videoTitle && !isLoadMore) setGiveawayTitle(data.videoTitle);
         if (data.channelTitle) setVideoChannel(data.channelTitle);
         if (data.channelId) setHostChannelId(data.channelId);
         if (data.videoThumbnail) setVideoThumbnail(data.videoThumbnail);
         if (data.channelAvatarUrl) setChannelAvatarUrl(data.channelAvatarUrl);
+        if (requireSubscriberOnly && !isLoadMore && (data.channelId || hostChannelId)) {
+          void handleVerifySubscribers(mergedComments, data.channelId || hostChannelId);
+        }
         if (!isLoadMore && mergedComments.length > 0 && options?.autoOpenModal !== false) {
           setFlowOpen(true);
         }
@@ -294,7 +430,7 @@ export default function YouTubeGiveawayPage() {
         setFetchingAll(false);
       }
     },
-    [parsedVideoId, videoUrl, includeReplies, comments, toast]
+    [parsedVideoId, videoUrl, includeReplies, comments, requireSubscriberOnly, hostChannelId, handleVerifySubscribers, toast]
   );
 
   // Automatic fetch when a valid YouTube URL is entered (Requirement 5)
@@ -435,6 +571,8 @@ export default function YouTubeGiveawayPage() {
             minComments,
             blockList: excludedUsersList,
             excludePreviousWinners,
+            requireSubscriberOnly,
+            strictPublicSubscribersOnly,
             dataSource,
           }),
         }),
@@ -585,10 +723,20 @@ export default function YouTubeGiveawayPage() {
                       Fetch Comments
                     </Button>
                   </div>
-                  {videoChannel && (
-                    <p className="mt-1.5 text-xs text-[#A78BFA]">
-                      Channel: {videoChannel}
-                    </p>
+                  {(videoChannel || videoLikeCountStat !== null) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      {videoChannel && (
+                        <span className="text-[#A78BFA]">
+                          Channel: {videoChannel}
+                        </span>
+                      )}
+                      {videoLikeCountStat !== null && (
+                        <Badge variant="primary">
+                          <ThumbsUp className="h-3 w-3" />
+                          {videoLikeCountStat.toLocaleString()} Video Likes
+                        </Badge>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -841,6 +989,75 @@ export default function YouTubeGiveawayPage() {
                     checked={excludePreviousWinners}
                     onChange={setExcludePreviousWinners}
                   />
+
+                  <div className="space-y-2 rounded-xl border border-[#321D57] bg-[#130A22] p-3">
+                    <ToggleSwitch
+                      id="yt-require-sub"
+                      label="Require Channel Subscription"
+                      description="Check YouTube public subscriptions & block non-subscribers"
+                      checked={requireSubscriberOnly}
+                      onChange={(nextVal) => {
+                        setRequireSubscriberOnly(nextVal);
+                        if (nextVal && hostChannelId && comments.length > 0) {
+                          void handleVerifySubscribers(comments, hostChannelId);
+                        }
+                      }}
+                    />
+
+                    {requireSubscriberOnly && (
+                      <>
+                        <ToggleSwitch
+                          id="yt-strict-sub"
+                          label="Strict Public Subs Only"
+                          description="Also exclude users whose subscriptions are hidden/private (403)"
+                          checked={strictPublicSubscribersOnly}
+                          onChange={setStrictPublicSubscribersOnly}
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={checkingSubscribers || !hostChannelId || comments.length === 0}
+                            onClick={() => void handleVerifySubscribers()}
+                          >
+                            {checkingSubscribers ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <UserCheck className="h-3.5 w-3.5" />
+                            )}
+                            {checkingSubscribers ? "Checking Subs..." : "Verify Subscribers"}
+                          </Button>
+                          {subVerifySummary && (
+                            <span className="text-[#B4A7D6]">
+                              Sub:{" "}
+                              <strong className="text-emerald-300">
+                                {subVerifySummary.subscribed}
+                              </strong>{" "}
+                              · Out:{" "}
+                              <strong className="text-red-300">
+                                {subVerifySummary.notSubscribed}
+                              </strong>{" "}
+                              · Private:{" "}
+                              <strong className="text-amber-300">
+                                {subVerifySummary.privateSubs}
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex items-start gap-2 rounded-lg border border-[#321D57] bg-[#090612] px-2.5 py-2 text-[11px] leading-relaxed text-[#B4A7D6]">
+                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
+                      <span>
+                        <strong className="text-[#F8F7FF]">Like Check Limit:</strong>{" "}
+                        YouTube API kisi bhi video ke individual likers ki list
+                        expose nahi karta (only total video likes public hote hain),
+                        isliye per-commenter like verify API se possible nahi hai.
+                        Subscription check public accounts ke liye live chalta hai.
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -979,13 +1196,22 @@ export default function YouTubeGiveawayPage() {
                       {filteredPreview.map((c) => (
                         <tr key={c.id} className="hover:bg-[#1D1B3B]/60">
                           <td className="px-4 py-3 font-medium text-[#F5F5FF]">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span>{c.username}</span>
                               {c.isReply && (
                                 <Badge variant="neutral">
                                   <MessageSquare className="h-2.5 w-2.5" />
                                   Reply
                                 </Badge>
+                              )}
+                              {c.subscriptionStatus === "subscribed" && (
+                                <Badge variant="success">Subscribed</Badge>
+                              )}
+                              {c.subscriptionStatus === "not_subscribed" && (
+                                <Badge variant="danger">Not Subscribed</Badge>
+                              )}
+                              {c.subscriptionStatus === "private_subscriptions" && (
+                                <Badge variant="warning">Private Sub</Badge>
                               )}
                             </div>
                             {(c.authorChannelId || c.platformAccountId) && (
@@ -1055,6 +1281,8 @@ export default function YouTubeGiveawayPage() {
             initialExcludedUsers={excludedUsersList}
             initialDeduplicate={deduplicateUsers}
             initialExcludePrevious={excludePreviousWinners}
+            initialRequireSubscriber={requireSubscriberOnly}
+            initialStrictPublicSubs={strictPublicSubscribersOnly}
             onDrawCompleted={(d) => setDrawResult(d)}
           />
         </>

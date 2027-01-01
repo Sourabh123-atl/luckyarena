@@ -63,6 +63,7 @@ export async function POST(request: Request) {
         : [],
       excludePreviousWinners: Boolean(body?.excludePreviousWinners),
       requireSubscriberOnly: Boolean(body?.requireSubscriberOnly),
+      strictPublicSubscribersOnly: Boolean(body?.strictPublicSubscribersOnly),
       dataSource: (body?.dataSource || "manual_entry") as
         | "official_api"
         | "csv_import"

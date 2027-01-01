@@ -162,6 +162,8 @@ export interface GiveawayFlowModalProps {
   initialExcludedUsers?: string[];
   initialDeduplicate?: boolean;
   initialExcludePrevious?: boolean;
+  initialRequireSubscriber?: boolean;
+  initialStrictPublicSubs?: boolean;
   onDrawCompleted?: (draw: GiveawayDrawLog) => void;
 }
 
@@ -185,6 +187,8 @@ export function GiveawayFlowModal({
   initialExcludedUsers = [],
   initialDeduplicate = true,
   initialExcludePrevious = true,
+  initialRequireSubscriber = false,
+  initialStrictPublicSubs = false,
   onDrawCompleted,
 }: GiveawayFlowModalProps) {
   const { toast } = useToast();
@@ -200,6 +204,11 @@ export function GiveawayFlowModal({
   const [excludePastWinners, setExcludePastWinners] = React.useState(
     initialExcludePrevious
   );
+  const [requireSubscriberOnly, setRequireSubscriberOnly] = React.useState(
+    initialRequireSubscriber
+  );
+  const [strictPublicSubscribersOnly, setStrictPublicSubscribersOnly] =
+    React.useState(initialStrictPublicSubs);
   const [enableCustomPrizes, setEnableCustomPrizes] = React.useState(false);
   const [prizesByRank, setPrizesByRank] = React.useState<string[]>([prizeTitle]);
 
@@ -278,6 +287,8 @@ export function GiveawayFlowModal({
       setWinnerCount(Math.max(1, initialWinnerCount));
       setExcludeDuplicates(initialDeduplicate);
       setExcludePastWinners(initialExcludePrevious);
+      setRequireSubscriberOnly(initialRequireSubscriber);
+      setStrictPublicSubscribersOnly(initialStrictPublicSubs);
       setHashtagFilter(initialKeyword);
       setEnableHashtag(Boolean(initialKeyword));
       setEnableMinMentions(initialMinMentions > 0);
@@ -303,6 +314,8 @@ export function GiveawayFlowModal({
     initialMinMentions,
     initialMinComments,
     initialExcludedUsers,
+    initialRequireSubscriber,
+    initialStrictPublicSubs,
   ]);
 
   const parsedBlockList = React.useMemo(
@@ -349,6 +362,10 @@ export function GiveawayFlowModal({
       if (enableMinMentions) {
         const matches = c.commentText.match(/(?:^|\s)@[a-zA-Z0-9._]{2,}/g);
         if ((matches ? matches.length : 0) < minMentions) continue;
+      }
+      if (requireSubscriberOnly) {
+        if (c.isSubscriber === false) continue;
+        if (strictPublicSubscribersOnly && c.isSubscriber !== true) continue;
       }
       preMatched.push(c);
     }
@@ -403,6 +420,8 @@ export function GiveawayFlowModal({
     parsedBlockList,
     rerollExcludedUsers,
     excludeDuplicates,
+    requireSubscriberOnly,
+    strictPublicSubscribersOnly,
   ]);
 
   const searchedParticipants = React.useMemo(() => {
@@ -474,7 +493,8 @@ export function GiveawayFlowModal({
           bonusUsers: parsedBonusList,
           prizesByRank: enableCustomPrizes ? prizesByRank : [],
           excludePreviousWinners: excludePastWinners,
-          requireSubscriberOnly: false,
+          requireSubscriberOnly,
+          strictPublicSubscribersOnly,
           dataSource,
         }),
       });
@@ -996,6 +1016,26 @@ export function GiveawayFlowModal({
                       label="Exclude Past Winners"
                       description="Skip previous verified giveaway champions"
                     />
+                    {platform === "youtube" && (
+                      <div className="space-y-2">
+                        <ToggleSwitch
+                          id="flow-sub-only"
+                          checked={requireSubscriberOnly}
+                          onChange={setRequireSubscriberOnly}
+                          label="Require Channel Subscription"
+                          description="Exclude confirmed non-subscribers via YouTube Data API v3"
+                        />
+                        {requireSubscriberOnly && (
+                          <ToggleSwitch
+                            id="flow-sub-strict"
+                            checked={strictPublicSubscribersOnly}
+                            onChange={setStrictPublicSubscribersOnly}
+                            label="Strict Public Subscribers Only"
+                            description="Also exclude users whose YouTube subscriptions are private (403)"
+                          />
+                        )}
+                      </div>
+                    )}
                     <ToggleSwitch
                       id="flow-prizes"
                       checked={enableCustomPrizes}

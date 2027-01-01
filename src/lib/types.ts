@@ -311,6 +311,11 @@ export interface GiveawayComment {
   likeCount?: number;
   subscriberCount?: number;
   isSubscriber?: boolean;
+  subscriptionStatus?:
+    | "subscribed"
+    | "not_subscribed"
+    | "private_subscriptions"
+    | "unavailable";
   isReply?: boolean;
   parentCommentId?: string;
 }

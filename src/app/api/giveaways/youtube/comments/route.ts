@@ -272,6 +272,7 @@ export async function POST(request: Request) {
       channelTitle: videoItem.snippet?.channelTitle,
       channelAvatarUrl,
       totalCommentCountStat: Number(videoItem.statistics?.commentCount || comments.length),
+      videoLikeCountStat: Number(videoItem.statistics?.likeCount || 0),
       comments,
       pagesFetched,
       includeReplies,

@@ -1162,4 +1162,82 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
     assert.equal(res.eligibleParticipants.length, 2);
     assert.equal(res.duplicatesRemoved, 2);
   });
+
+  it("31. Enforces YouTube subscription filtering cleanly (excludes confirmed non-subscribers, respects strict public mode)", async () => {
+    const participants = [
+      {
+        id: "s1",
+        authorChannelId: "UC_PUBLIC_SUB",
+        platformAccountId: "UC_PUBLIC_SUB",
+        username: "@PublicSubscriber",
+        commentText: "Subscribed and excited!",
+        commentedAt: "2026-12-01T10:00:00.000Z",
+        isSubscriber: true,
+        subscriptionStatus: "subscribed" as const,
+      },
+      {
+        id: "s2",
+        authorChannelId: "UC_NOT_SUB",
+        platformAccountId: "UC_NOT_SUB",
+        username: "@NotSubscribedUser",
+        commentText: "Hope to win!",
+        commentedAt: "2026-12-01T10:01:00.000Z",
+        isSubscriber: false,
+        subscriptionStatus: "not_subscribed" as const,
+      },
+      {
+        id: "s3",
+        authorChannelId: "UC_PRIVATE_SUB",
+        platformAccountId: "UC_PRIVATE_SUB",
+        username: "@PrivateSubUser",
+        commentText: "Privacy enabled!",
+        commentedAt: "2026-12-01T10:02:00.000Z",
+        subscriptionStatus: "private_subscriptions" as const,
+      },
+    ];
+
+    // Non-strict mode: excludes confirmed non-subscriber (isSubscriber === false), keeps private + verified sub
+    const standardSubRes = executeSecureDraw({
+      winnerCount: 1,
+      deduplicateUsers: true,
+      requireSubscriberOnly: true,
+      strictPublicSubscribersOnly: false,
+      participants,
+    });
+    assert.equal(standardSubRes.eligibleParticipants.length, 2);
+    assert.ok(
+      !standardSubRes.eligibleParticipants.some(
+        (p) => p.username === "@NotSubscribedUser"
+      )
+    );
+
+    // Strict public mode via runProtectedDraw: keeps ONLY verified public subscriber (isSubscriber === true)
+    const store = createInitialStore();
+    const strictOut = await runProtectedDraw(store, {
+      giveawayId: "gw-yt-strict-sub",
+      giveawayTitle: "Strict Sub Giveaway",
+      prizeTitle: "Nitro",
+      platform: "youtube",
+      hostUsername: "@Host",
+      winnerCount: 1,
+      deduplicateUsers: true,
+      excludePreviousWinners: false,
+      requireSubscriberOnly: true,
+      strictPublicSubscribersOnly: true,
+      dataSource: "official_api",
+      participants,
+    });
+    assert.equal(strictOut.draw.eligibleCount, 1);
+    assert.equal(strictOut.draw.winners[0].username, "@PublicSubscriber");
+    assert.ok(
+      strictOut.exclusions.some(
+        (e) => e.reasonCode === "NOT_SUBSCRIBED_TO_HOST"
+      )
+    );
+    assert.ok(
+      strictOut.exclusions.some(
+        (e) => e.reasonCode === "SUBSCRIPTION_PRIVATE_UNVERIFIED"
+      )
+    );
+  });
 });
