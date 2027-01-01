@@ -11,10 +11,13 @@ import {
   Disc3,
   Download,
   ExternalLink,
-  Flag,
+  FastForward,
   Gift,
+  Maximize2,
+  Minimize2,
   Minus,
   Plus,
+  Rocket,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -22,6 +25,8 @@ import {
   Sparkles,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from "lucide-react";
@@ -29,6 +34,10 @@ import { Badge, Button, Input, Select, Textarea, ToggleSwitch } from "@/componen
 import { PrizeWheel, buildWheelDisplaySlices } from "@/components/tools/PrizeWheel";
 import { WinnerCheckActions } from "./WinnerCheckActions";
 import { triggerCsvDownload } from "@/lib/csv";
+import {
+  playDrawTickSound,
+  playWinnerCelebrationSound,
+} from "@/lib/draw-audio";
 import { useToast } from "@/components/ui/toast";
 import type {
   GiveawayComment,
@@ -54,38 +63,38 @@ const REVEAL_METHODS: Array<{
   {
     id: "wheel",
     label: "Spin Wheel",
-    desc: "Neon prize wheel spin",
+    desc: "130 slices + 7-name zoom",
     icon: <Disc3 className="h-3.5 w-3.5" />,
   },
   {
     id: "spinning",
     label: "Slot Reel",
-    desc: "3-row high-speed shuffle",
+    desc: "Decelerating 7-slot reel",
     icon: <Sliders className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "race",
+    label: "Rocket Race",
+    desc: "8 rockets sprint to finish",
+    icon: <Rocket className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "knockout",
+    label: "Knockout",
+    desc: "Up to 48-entry survival",
+    icon: <Zap className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "lootbox",
+    label: "Mystery Cards",
+    desc: "9 cards · golden reveal",
+    icon: <Gift className="h-3.5 w-3.5" />,
   },
   {
     id: "countdown",
     label: "Countdown",
     desc: "Dramatic timer reveal",
     icon: <Clock className="h-3.5 w-3.5" />,
-  },
-  {
-    id: "lootbox",
-    label: "Mystery Crate",
-    desc: "Cyber vault unlock",
-    icon: <Gift className="h-3.5 w-3.5" />,
-  },
-  {
-    id: "race",
-    label: "Nitro Race",
-    desc: "5-lane finish sprint",
-    icon: <Flag className="h-3.5 w-3.5" />,
-  },
-  {
-    id: "knockout",
-    label: "Knockout",
-    desc: "Elimination survival",
-    icon: <Zap className="h-3.5 w-3.5" />,
   },
 ];
 
@@ -196,11 +205,15 @@ export function GiveawayFlowModal({
 
   // Animation controls
   const [animationMode, setAnimationMode] =
-    React.useState<AnimationMode>("countdown");
+    React.useState<AnimationMode>("wheel");
   const [pickOneByOne, setPickOneByOne] = React.useState(false);
   const [durationSec, setDurationSec] = React.useState(5);
   const [accentColor, setAccentColor] = React.useState("#6366F1");
   const [displayLimit, setDisplayLimit] = React.useState<"all" | 12 | 25 | 50>("all");
+  const [soundEnabled, setSoundEnabled] = React.useState(true);
+  const [isFullscreenStage, setIsFullscreenStage] = React.useState(false);
+  const [showAllWheelEntries, setShowAllWheelEntries] = React.useState(false);
+  const [wheelEntrySearch, setWheelEntrySearch] = React.useState("");
 
   // Advanced filters
   const [enableMinMentions, setEnableMinMentions] = React.useState(
@@ -239,8 +252,10 @@ export function GiveawayFlowModal({
     "list"
   );
   const [countdownLeft, setCountdownLeft] = React.useState(5);
+  const [revealProgress, setRevealProgress] = React.useState(0);
   const [spinningCandidate, setSpinningCandidate] = React.useState<string>("");
   const [wheelRotation, setWheelRotation] = React.useState(0);
+  const [activeWinnerIndex, setActiveWinnerIndex] = React.useState(0);
   const [revealedCount, setRevealedCount] = React.useState(0);
   const [drawResult, setDrawResult] = React.useState<GiveawayDrawLog | null>(null);
 
@@ -273,7 +288,11 @@ export function GiveawayFlowModal({
       setBlockListText(initialExcludedUsers.join(", "));
       setRerollExcludedUsers([]);
       setDrawResult(null);
+      setActiveWinnerIndex(0);
       setRevealedCount(0);
+      setRevealProgress(0);
+      setShowAllWheelEntries(false);
+      setWheelEntrySearch("");
     });
   }, [
     open,
@@ -464,6 +483,8 @@ export function GiveawayFlowModal({
       }
 
       setDrawResult(data.draw);
+      setActiveWinnerIndex(0);
+      setRevealProgress(0);
       setCountdownLeft(durationSec);
       setRevealedCount(pickOneByOne ? 1 : data.draw.winners.length);
       setStage("revealing");
@@ -472,70 +493,117 @@ export function GiveawayFlowModal({
     }
   };
 
-  // Reveal countdown / spinning timer
+  const handleSkipReveal = React.useCallback(() => {
+    setRevealProgress(1);
+    setCountdownLeft(0);
+  }, []);
+
+  const currentRevealWinner = React.useMemo(
+    () =>
+      drawResult?.winners?.[activeWinnerIndex] ||
+      drawResult?.winners?.[0] ||
+      null,
+    [drawResult, activeWinnerIndex]
+  );
+
+  // Smooth RAF reveal engine driving countdown, decelerating zoom/slot tickers, cards, rockets & ticks
   React.useEffect(() => {
     if (stage !== "revealing" || !drawResult) return;
 
+    const totalMs = Math.max(1500, durationSec * 1000);
+    const startTs = performance.now();
+    let rafId = 0;
+    let lastTickStep = -1;
     const names = filteredComments.map((c) => c.username);
-    const spinTimer = setInterval(() => {
-      if (names.length > 0) {
-        setSpinningCandidate(
-          names[Math.floor(Math.random() * names.length)]
-        );
+
+    const frame = (now: number) => {
+      const elapsed = now - startTs;
+      const ratio = Math.min(1, elapsed / totalMs);
+      const secLeft = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+
+      setRevealProgress(ratio);
+      setCountdownLeft(secLeft);
+
+      const step = Math.floor((1 - Math.pow(1 - ratio, 2.4)) * 34);
+      if (step !== lastTickStep) {
+        lastTickStep = step;
+        if (names.length > 0 && ratio < 0.94) {
+          setSpinningCandidate(names[step % names.length]);
+        } else if (currentRevealWinner) {
+          setSpinningCandidate(currentRevealWinner.username);
+        }
+        if (ratio > 0.03 && ratio < 0.97) {
+          playDrawTickSound(soundEnabled);
+        }
       }
-    }, 90);
 
-    const tickTimer = setInterval(() => {
-      setCountdownLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-
-    return () => {
-      clearInterval(tickTimer);
-      clearInterval(spinTimer);
+      if (ratio < 1) {
+        rafId = requestAnimationFrame(frame);
+      }
     };
-  }, [stage, drawResult, filteredComments]);
+
+    rafId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafId);
+  }, [stage, drawResult, durationSec, activeWinnerIndex, filteredComments, currentRevealWinner, soundEnabled]);
 
   // Finalize winners cleanly when countdown reaches zero
   React.useEffect(() => {
     if (stage !== "revealing" || !drawResult || countdownLeft > 0) return;
     queueMicrotask(() => {
       setStage("winners");
-      onDrawCompletedRef.current?.(drawResult);
+      setRevealedCount((prev) =>
+        pickOneByOne
+          ? Math.max(prev, activeWinnerIndex + 1)
+          : drawResult.winners.length
+      );
+      if (activeWinnerIndex === 0) {
+        onDrawCompletedRef.current?.(drawResult);
+      }
+      playWinnerCelebrationSound(soundEnabled);
       if (
         typeof window !== "undefined" &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ) {
         confetti({
-          particleCount: 90,
+          particleCount: 95,
           spread: 75,
           origin: { y: 0.6 },
-          colors: [accentColor, "#A78BFA", "#F5F5FF", "#10B981"],
+          colors: [accentColor, "#F59E0B", "#0EA5E9", "#10B981"],
         });
       }
     });
-  }, [stage, drawResult, countdownLeft, accentColor]);
+  }, [
+    stage,
+    drawResult,
+    countdownLeft,
+    accentColor,
+    pickOneByOne,
+    activeWinnerIndex,
+    soundEnabled,
+  ]);
 
   const wheelSlices = React.useMemo(
     () =>
       buildWheelDisplaySlices(
         filteredComments.map((c) => c.username),
-        40,
+        130,
         drawResult?.winners?.map((w) => w.username) || []
       ),
     [filteredComments, drawResult]
   );
 
-  // Spin the wheel ONLY after PrizeWheel mounts in stage="revealing" so CSS rotation animates smoothly onto the true winner slice
-  const lastSpunDrawIdRef = React.useRef<string | null>(null);
+  // Spin the wheel ONLY after PrizeWheel mounts in stage="revealing" so CSS rotation animates smoothly onto the target winner slice
+  const lastSpunKeyRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (stage !== "revealing" || animationMode !== "wheel" || !drawResult) {
-      if (stage !== "revealing") lastSpunDrawIdRef.current = null;
+      if (stage !== "revealing") lastSpunKeyRef.current = null;
       return;
     }
-    if (lastSpunDrawIdRef.current === drawResult.id) return;
-    lastSpunDrawIdRef.current = drawResult.id;
+    const revealKey = `${drawResult.id}:${activeWinnerIndex}`;
+    if (lastSpunKeyRef.current === revealKey) return;
+    lastSpunKeyRef.current = revealKey;
 
-    const drawnName = drawResult.winners?.[0]?.username;
+    const drawnName = currentRevealWinner?.username;
     const targetIdx = drawnName
       ? wheelSlices.findIndex(
           (u) => u.toLowerCase() === drawnName.trim().toLowerCase()
@@ -557,7 +625,7 @@ export function GiveawayFlowModal({
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
     };
-  }, [stage, animationMode, drawResult, wheelSlices]);
+  }, [stage, animationMode, drawResult, wheelSlices, activeWinnerIndex, currentRevealWinner]);
 
   const winnerNamesList = React.useMemo(
     () => (drawResult?.winners || []).map((w) => w.username),
@@ -569,20 +637,87 @@ export function GiveawayFlowModal({
     [winnerNamesList]
   );
 
+  // Build deterministic reel/zoom sequence ending cleanly on the active winner
+  const zoomAndSlotStrip = React.useMemo(() => {
+    const targetName = currentRevealWinner?.username || "@Winner";
+    const seed = `${drawResult?.id || "strip"}:${activeWinnerIndex}`;
+    const others = shuffleWithSeed(
+      filteredComments
+        .map((c) => c.username)
+        .filter((n) => n.trim().toLowerCase() !== targetName.trim().toLowerCase()),
+      seed
+    );
+    const strip: string[] = [];
+    const totalLen = 40;
+    const landingIdx = 34;
+    for (let i = 0; i < totalLen; i++) {
+      if (i === landingIdx) {
+        strip.push(targetName);
+      } else if (others.length > 0) {
+        strip.push(others[i % others.length]);
+      } else {
+        strip.push(targetName);
+      }
+    }
+    return { strip, landingIdx };
+  }, [drawResult, activeWinnerIndex, currentRevealWinner, filteredComments]);
+
+  const zoomedSevenWindow = React.useMemo(() => {
+    const { strip, landingIdx } = zoomAndSlotStrip;
+    const eased = 1 - Math.pow(1 - revealProgress, 3);
+    const centerIdx = Math.min(
+      landingIdx,
+      Math.max(3, Math.round(3 + eased * (landingIdx - 3)))
+    );
+    return Array.from({ length: 7 }, (_, offsetIdx) => {
+      const idx = centerIdx - 3 + offsetIdx;
+      return {
+        name: strip[(idx + strip.length) % strip.length] || "@Winner",
+        isCenter: offsetIdx === 3,
+      };
+    });
+  }, [zoomAndSlotStrip, revealProgress]);
+
+  const filteredWheelDrawerEntries = React.useMemo(() => {
+    const q = wheelEntrySearch.trim().toLowerCase();
+    if (!q) return filteredComments;
+    return filteredComments.filter(
+      (c) =>
+        c.username.toLowerCase().includes(q) ||
+        c.commentText.toLowerCase().includes(q)
+    );
+  }, [filteredComments, wheelEntrySearch]);
+
   // Truly shuffled contenders so winner(s) appear in random slots (never fixed at index 0!)
   const raceContenders = React.useMemo(() => {
-    const seed = drawResult?.id || "preview-shuffle";
+    const seed = `${drawResult?.id || "preview-shuffle"}:${activeWinnerIndex}`;
     const allNames = filteredComments.map((c) => c.username);
     const shuffledAll = shuffleWithSeed(allNames, seed);
 
-    if (displayLimit === "all" || shuffledAll.length <= displayLimit) {
+    const limitCap =
+      animationMode === "race" && displayLimit === "all"
+        ? 8
+        : animationMode === "knockout" && displayLimit === "all"
+        ? 48
+        : displayLimit === "all"
+        ? shuffledAll.length
+        : displayLimit;
+
+    if (shuffledAll.length <= limitCap) {
       return shuffledAll;
     }
 
-    const selected = shuffledAll.slice(0, displayLimit);
+    const selected = shuffledAll.slice(0, limitCap);
     const presentSet = new Set(selected.map((n) => n.trim().toLowerCase()));
+    const priorityWinners = currentRevealWinner
+      ? [
+          currentRevealWinner.username,
+          ...winnerNamesList.filter((w) => w !== currentRevealWinner.username),
+        ]
+      : winnerNamesList;
+
     let replaceIdx = selected.length - 1;
-    for (const wName of winnerNamesList) {
+    for (const wName of priorityWinners) {
       const norm = wName.trim().toLowerCase();
       if (presentSet.has(norm)) continue;
       while (
@@ -598,18 +733,63 @@ export function GiveawayFlowModal({
       }
     }
     return shuffleWithSeed(selected, `${seed}-capped`);
-  }, [drawResult, filteredComments, displayLimit, winnerNamesList, winnerNameSet]);
+  }, [
+    drawResult,
+    activeWinnerIndex,
+    filteredComments,
+    displayLimit,
+    animationMode,
+    currentRevealWinner,
+    winnerNamesList,
+    winnerNameSet,
+  ]);
 
-  const progressRatio =
-    durationSec > 0
-      ? Math.min(1, Math.max(0.08, (durationSec - countdownLeft) / durationSec))
-      : 1;
+  // 9 Mystery Cards with a seeded randomized golden card slot revealed last
+  const mysteryDeck = React.useMemo(() => {
+    const targetName = currentRevealWinner?.username || "@Winner";
+    const seed = `${drawResult?.id || "cards"}:${activeWinnerIndex}`;
+    const goldSlot = fnv1aHash(seed) % 9;
+    const decoys = shuffleWithSeed(
+      filteredComments
+        .map((c) => c.username)
+        .filter((n) => n.trim().toLowerCase() !== targetName.trim().toLowerCase()),
+      seed
+    );
+    const revealOrder = shuffleWithSeed(
+      Array.from({ length: 9 }, (_, i) => i).filter((i) => i !== goldSlot),
+      `${seed}-flip`
+    );
+    const orderMap = new Map<number, number>();
+    revealOrder.forEach((slotIdx, seqIdx) => orderMap.set(slotIdx, seqIdx));
+    orderMap.set(goldSlot, 8); // Golden card flips LAST
+
+    let decoyCursor = 0;
+    return Array.from({ length: 9 }, (_, slotIdx) => {
+      const isWinnerCard = slotIdx === goldSlot;
+      const name = isWinnerCard
+        ? targetName
+        : decoys.length > 0
+        ? decoys[decoyCursor++ % decoys.length]
+        : "@Challenger";
+      const flipSeq = orderMap.get(slotIdx) ?? slotIdx;
+      return {
+        slotIdx,
+        name,
+        isWinnerCard,
+        flipThreshold: isWinnerCard ? 0.85 : 0.08 + flipSeq * 0.09,
+      };
+    });
+  }, [drawResult, activeWinnerIndex, currentRevealWinner, filteredComments]);
+
+  const progressRatio = Math.max(0.04, Math.min(1, revealProgress));
 
   return (
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090818]/85 p-3 backdrop-blur-sm sm:p-6"
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-[#090818]/90 backdrop-blur-sm ${
+            isFullscreenStage ? "p-1 sm:p-2" : "p-3 sm:p-6"
+          }`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="giveaway-flow-title"
@@ -619,7 +799,11 @@ export function GiveawayFlowModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2 }}
-            className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#232D4B] bg-[#0D111C] shadow-2xl"
+            className={`w-full overflow-y-auto rounded-2xl border border-[#232D4B] bg-[#0D111C] shadow-2xl ${
+              isFullscreenStage
+                ? "h-[96dvh] max-w-6xl"
+                : "max-h-[92dvh] max-w-4xl"
+            }`}
           >
             {/* Top Host & Post Header */}
             <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#302D55] bg-[#171632]/95 px-5 py-3.5 backdrop-blur">
@@ -648,14 +832,44 @@ export function GiveawayFlowModal({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close giveaway studio"
-                className="rounded-lg border border-[#302D55] bg-[#1D1B3B] p-1.5 text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSoundEnabled((s) => !s)}
+                  aria-label={soundEnabled ? "Mute draw sound" : "Enable draw sound"}
+                  title={soundEnabled ? "Sound On" : "Sound Muted"}
+                  className="rounded-lg border border-[#302D55] bg-[#1D1B3B] p-1.5 text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-4 w-4 text-[#0EA5E9]" />
+                  ) : (
+                    <VolumeX className="h-4 w-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreenStage((fs) => !fs)}
+                  aria-label={
+                    isFullscreenStage ? "Exit fullscreen live stage" : "Expand live winner screen"
+                  }
+                  title={isFullscreenStage ? "Normal View" : "Live Big Screen"}
+                  className="rounded-lg border border-[#302D55] bg-[#1D1B3B] p-1.5 text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
+                >
+                  {isFullscreenStage ? (
+                    <Minimize2 className="h-4 w-4 text-[#F59E0B]" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close giveaway studio"
+                  className="rounded-lg border border-[#302D55] bg-[#1D1B3B] p-1.5 text-[#A5A4C4] hover:border-[#6366F1] hover:text-[#F5F5FF]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="p-5">
@@ -1305,18 +1519,34 @@ export function GiveawayFlowModal({
 
               {/* STAGE 4: ANIMATED REVEAL (6 INTERACTIVE MODES) */}
               {stage === "revealing" && (
-                <div className="flex flex-col items-center justify-center py-8 text-center">
+                <div className="flex flex-col items-center justify-center py-4 text-center">
+                  <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1F2633] bg-[#10141D] px-3.5 py-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="gold">
+                        Winner #{activeWinnerIndex + 1} of{" "}
+                        {drawResult?.winners.length || 1}
+                      </Badge>
+                      <span className="font-mono text-[#9CA3AF]">
+                        Pool: {filteredComments.length} entries · {countdownLeft}s
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleSkipReveal}
+                    >
+                      <FastForward className="h-3.5 w-3.5" />
+                      Skip Animation
+                    </Button>
+                  </div>
+
                   {animationMode === "countdown" && (
-                    <div className="relative flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#232D4B] bg-[#080A12] shadow-[0_0_40px_-10px_rgba(139,92,246,0.75)]">
+                    <div className="relative my-6 flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#232D4B] bg-[#080A12] shadow-[0_0_40px_-10px_rgba(139,92,246,0.75)]">
                       <div
-                        className="absolute inset-0 rounded-full border-4 transition-all duration-1000"
+                        className="absolute inset-0 rounded-full border-4 transition-all duration-300"
                         style={{
                           borderColor: accentColor,
-                          clipPath: `inset(0 0 ${
-                            ((durationSec - countdownLeft) /
-                              Math.max(1, durationSec)) *
-                            100
-                          }% 0)`,
+                          clipPath: `inset(0 0 ${revealProgress * 100}% 0)`,
                         }}
                       />
                       <span className="font-display text-6xl font-bold tabular-nums text-[#F8FAFC]">
@@ -1325,97 +1555,177 @@ export function GiveawayFlowModal({
                     </div>
                   )}
 
-                  {animationMode === "spinning" && (() => {
-                    const spinIdx = Math.max(
-                      0,
-                      raceContenders.findIndex((n) => n === spinningCandidate)
-                    );
-                    const prevCand =
-                      raceContenders[
-                        (spinIdx - 1 + Math.max(1, raceContenders.length)) %
-                          Math.max(1, raceContenders.length)
-                      ] || "@contender";
-                    const nextCand =
-                      raceContenders[
-                        (spinIdx + 1) % Math.max(1, raceContenders.length)
-                      ] || "@challenger";
-                    return (
-                      <div
-                        className="w-full max-w-md space-y-2 rounded-2xl border-2 bg-[#080A12] p-6 shadow-[0_0_32px_-8px_rgba(0,229,255,0.45)]"
-                        style={{ borderColor: accentColor }}
-                      >
+                  {animationMode === "spinning" && (
+                    <div
+                      className="w-full max-w-md space-y-3 rounded-2xl border-2 bg-[#080A12] p-5 shadow-[0_0_32px_-8px_rgba(0,229,255,0.45)]"
+                      style={{ borderColor: accentColor }}
+                    >
+                      <div className="flex items-center justify-between">
                         <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
-                          🎰 High-Speed Slot Reel · {countdownLeft}s
+                          Decelerating 7-Slot Reel
                         </p>
-                        <div className="space-y-1.5 rounded-xl border border-[#232D4B] bg-[#111827] p-3">
-                          <p className="truncate text-xs text-[#A5AEC8]/55">
-                            {prevCand}
-                          </p>
-                          <p className="font-display truncate rounded-lg border border-[#00E5FF]/50 bg-[#080A12] py-2.5 text-2xl font-bold text-[#F8FAFC]">
-                            {spinningCandidate || "Shuffling..."}
-                          </p>
-                          <p className="truncate text-xs text-[#A5AEC8]/55">
-                            {nextCand}
-                          </p>
-                        </div>
+                        <span className="font-mono text-xs text-[#F59E0B]">
+                          {countdownLeft}s
+                        </span>
                       </div>
-                    );
-                  })()}
+                      <div className="relative space-y-1.5 overflow-hidden rounded-xl border border-[#232D4B] bg-[#111827] p-3">
+                        {zoomedSevenWindow.map((slot, i) => (
+                          <div
+                            key={`${slot.name}-${i}`}
+                            className={`truncate rounded-lg px-3 py-1.5 transition-all duration-100 ${
+                              slot.isCenter
+                                ? "border-2 border-[#F59E0B] bg-[#0B0E14] font-display text-xl font-bold text-[#F4F6FB] shadow-[0_0_20px_-4px_rgba(245,158,11,0.65)]"
+                                : Math.abs(i - 3) === 1
+                                ? "text-sm font-medium text-[#9CA3AF]"
+                                : "text-xs text-[#9CA3AF]/45"
+                            }`}
+                          >
+                            {slot.isCenter ? `🎯 ${slot.name}` : slot.name}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {animationMode === "wheel" && (
-                    <PrizeWheel
-                      items={wheelSlices}
-                      rotation={wheelRotation}
-                      transitionDurationSec={durationSec}
-                      spinning
-                      size="md"
-                      centerLabel={`${countdownLeft}s`}
-                    />
+                    <div className="w-full space-y-4">
+                      <div className="grid items-center gap-5 lg:grid-cols-[1fr_270px]">
+                        <div className="flex justify-center">
+                          <PrizeWheel
+                            items={wheelSlices}
+                            maxSlices={130}
+                            rotation={wheelRotation}
+                            transitionDurationSec={durationSec}
+                            spinning
+                            size={isFullscreenStage ? "lg" : "md"}
+                            centerLabel={`${countdownLeft}s`}
+                          />
+                        </div>
+
+                        {/* 7-Name Pointer Zoom Window */}
+                        <div className="space-y-3 rounded-2xl border border-[#1F2633] bg-[#12161F] p-4 text-left">
+                          <div className="flex items-center justify-between">
+                            <p className="font-ui text-[11px] font-bold tracking-wider text-[#F59E0B] uppercase">
+                              Pointer Zoom (7 Live)
+                            </p>
+                            <span className="font-mono text-[10px] text-[#9CA3AF]">
+                              {wheelSlices.length}/{filteredComments.length} slices
+                            </span>
+                          </div>
+                          <div className="space-y-1 rounded-xl border border-[#1F2633] bg-[#0B0E14] p-2">
+                            {zoomedSevenWindow.map((entry, idx) => (
+                              <div
+                                key={`zoom-${entry.name}-${idx}`}
+                                className={`truncate rounded-lg px-2.5 py-1 text-xs ${
+                                  entry.isCenter
+                                    ? "border border-[#F59E0B] bg-[#F59E0B]/15 font-bold text-[#FEF3C7]"
+                                    : "text-[#9CA3AF]/75"
+                                }`}
+                              >
+                                {entry.isCenter ? `▶ ${entry.name}` : entry.name}
+                              </div>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAllWheelEntries((v) => !v)}
+                            className="font-ui w-full rounded-xl border border-[#263044] bg-[#10141D] px-3 py-2 text-xs font-semibold text-[#F4F6FB] hover:border-[#4F46E5]"
+                          >
+                            {showAllWheelEntries
+                              ? "Hide Full Pool"
+                              : `Show All ${filteredComments.length} Entries`}
+                          </button>
+                        </div>
+                      </div>
+
+                      {showAllWheelEntries && (
+                        <div className="rounded-2xl border border-[#1F2633] bg-[#10141D] p-4 text-left">
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-ui text-xs font-bold text-[#F4F6FB]">
+                              All Eligible Participants ({filteredWheelDrawerEntries.length})
+                            </span>
+                            <Input
+                              value={wheelEntrySearch}
+                              onChange={(e) => setWheelEntrySearch(e.target.value)}
+                              placeholder="Filter username..."
+                              className="h-8 w-52 text-xs"
+                            />
+                          </div>
+                          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
+                            {filteredWheelDrawerEntries.map((c) => (
+                              <span
+                                key={`all-${c.id}`}
+                                className="rounded-full border border-[#1F2633] bg-[#12161F] px-2.5 py-0.5 text-[11px] text-[#F4F6FB]"
+                              >
+                                {c.username}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {animationMode === "lootbox" && (
-                    <div className="w-full max-w-xl space-y-4">
-                      <p className="font-ui text-xs font-bold tracking-wider text-[#FF3CAC] uppercase">
-                        🎁 Unlocking Encrypted Winner Vault ({filteredComments.length} Entries) · {countdownLeft}s
-                      </p>
-                      <div className="grid grid-cols-3 gap-3">
-                        {[0, 1, 2].map((crateIdx) => (
-                          <motion.div
-                            key={crateIdx}
-                            animate={{
-                              rotate: [0, -3, 3, -2, 0],
-                              scale: [1, 1.04, 1],
-                            }}
-                            transition={{
-                              repeat: Infinity,
-                              duration: 0.7,
-                              delay: crateIdx * 0.14,
-                            }}
-                            className="flex flex-col items-center justify-center rounded-2xl border border-[#8B5CF6]/60 bg-gradient-to-br from-[#111827] to-[#080A12] p-4 shadow-[0_0_24px_-8px_rgba(255,60,172,0.55)]"
-                          >
-                            <Gift className="h-8 w-8 text-[#00E5FF]" />
-                            <span className="mt-2 font-ui text-[11px] font-bold text-[#F8FAFC]">
-                              Vault #{crateIdx + 1}
-                            </span>
-                          </motion.div>
-                        ))}
+                    <div className="w-full max-w-2xl space-y-4">
+                      <div className="flex items-center justify-between">
+                        <p className="font-ui text-xs font-bold tracking-wider text-[#F59E0B] uppercase">
+                          Mystery Cards (9 Cards · Final Gold Reveal)
+                        </p>
+                        <span className="font-mono text-xs text-[#9CA3AF]">
+                          {countdownLeft}s
+                        </span>
                       </div>
-                      <p className="font-display text-sm font-bold text-[#00E5FF]">
-                        Decrypting: {spinningCandidate || "Checking Hash..."}
-                      </p>
-                      <div className="flex max-h-28 flex-wrap justify-center gap-1.5 overflow-y-auto rounded-xl border border-[#232D4B] bg-[#080A12] p-2.5">
-                        {raceContenders.map((name, idx) => (
-                          <span
-                            key={`vault-${name}-${idx}`}
-                            className={`rounded-full border px-2 py-0.5 text-[10px] ${
-                              spinningCandidate === name
-                                ? "border-[#00E5FF] bg-[#00E5FF]/20 font-bold text-[#F8FAFC]"
-                                : "border-[#232D4B] bg-[#111827] text-[#A5AEC8]"
-                            }`}
-                          >
-                            {name}
-                          </span>
-                        ))}
+                      <div className="grid grid-cols-3 gap-3">
+                        {mysteryDeck.map((card) => {
+                          const flipped = revealProgress >= card.flipThreshold;
+                          return (
+                            <motion.div
+                              key={card.slotIdx}
+                              animate={{
+                                rotateY: flipped ? 0 : 180,
+                                scale:
+                                  flipped && card.isWinnerCard ? 1.04 : 1,
+                              }}
+                              transition={{ duration: 0.35 }}
+                              className={`flex min-h-24 flex-col items-center justify-center rounded-2xl border p-3 text-center transition-colors ${
+                                !flipped
+                                  ? "border-[#263044] bg-[#12161F]"
+                                  : card.isWinnerCard
+                                  ? "border-2 border-[#F59E0B] bg-gradient-to-br from-[#F59E0B]/25 to-[#12161F] shadow-[0_0_28px_-6px_rgba(245,158,11,0.75)]"
+                                  : "border-[#1F2633] bg-[#10141D] opacity-65"
+                              }`}
+                            >
+                              {!flipped ? (
+                                <>
+                                  <Gift className="h-6 w-6 text-[#4F46E5]" />
+                                  <span className="mt-1 font-ui text-[11px] font-bold text-[#9CA3AF]">
+                                    Card #{card.slotIdx + 1}
+                                  </span>
+                                </>
+                              ) : card.isWinnerCard ? (
+                                <>
+                                  <Trophy className="h-5 w-5 text-[#F59E0B]" />
+                                  <span className="mt-1 line-clamp-1 font-display text-sm font-bold text-[#FEF3C7]">
+                                    {card.name}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-[#F59E0B] uppercase">
+                                    Gold Winner
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="line-clamp-1 text-xs font-semibold text-[#9CA3AF]">
+                                    {card.name}
+                                  </span>
+                                  <span className="mt-0.5 text-[10px] text-[#9CA3AF]/60">
+                                    Not Selected
+                                  </span>
+                                </>
+                              )}
+                            </motion.div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -1423,8 +1733,9 @@ export function GiveawayFlowModal({
                   {animationMode === "race" && (
                     <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5 text-left">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-ui text-xs font-bold tracking-wider text-[#00E5FF] uppercase">
-                          🏁 Nitro Sprint ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
+                        <p className="font-ui flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#0EA5E9] uppercase">
+                          <Rocket className="h-3.5 w-3.5 text-[#F59E0B]" />
+                          Rocket Race ({raceContenders.length}/{filteredComments.length}) · {countdownLeft}s
                         </p>
                         <div className="flex items-center gap-1 text-[10px]">
                           {([12, 25, 50, "all"] as const).map((lim) => (
@@ -1434,40 +1745,42 @@ export function GiveawayFlowModal({
                               onClick={() => setDisplayLimit(lim)}
                               className={`rounded px-2 py-0.5 font-semibold uppercase ${
                                 displayLimit === lim
-                                  ? "bg-[#00E5FF] text-[#080A12]"
+                                  ? "bg-[#4F46E5] text-white"
                                   : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
                               }`}
                             >
-                              {lim === "all" ? `All (${filteredComments.length})` : lim}
+                              {lim === "all" ? "8 Rockets" : lim}
                             </button>
                           ))}
                         </div>
                       </div>
                       <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1.5">
                         {raceContenders.map((name, idx) => {
-                          const isWinner = winnerNameSet.has(name.trim().toLowerCase());
-                          const seedVal = fnv1aHash(`${drawResult?.id || "r"}:${name}:${idx}`);
-                          const finishMax = 44 + (seedVal % 40);
-                          // Winner accelerates cleanly late so the lead isn't obvious from frame 1
-                          const lanePct = isWinner
-                            ? Math.round(12 + Math.pow(progressRatio, 1.15) * 86)
-                            : Math.round(10 + Math.sqrt(progressRatio) * finishMax);
+                          const isTargetWinner =
+                            currentRevealWinner &&
+                            name.trim().toLowerCase() ===
+                              currentRevealWinner.username.trim().toLowerCase();
+                          const seedVal = fnv1aHash(`${drawResult?.id || "r"}:${activeWinnerIndex}:${name}:${idx}`);
+                          const finishMax = 52 + (seedVal % 34);
+                          const lanePct = isTargetWinner
+                            ? Math.round(10 + Math.pow(progressRatio, 1.15) * 90)
+                            : Math.round(8 + Math.sqrt(progressRatio) * finishMax);
                           return (
                             <div key={`${name}-${idx}`} className="space-y-1">
                               <div className="flex justify-between text-[11px]">
                                 <span className="font-semibold text-[#F8FAFC]">
-                                  <span className="mr-1.5 font-mono text-[10px] text-[#A5AEC8]">
+                                  <span className="mr-1.5 font-mono text-[10px] text-[#9CA3AF]">
                                     #{idx + 1}
                                   </span>
                                   {name}
                                 </span>
-                                <span className="font-mono text-[#00E5FF]">
-                                  {lanePct}%
+                                <span className="font-mono text-[#F59E0B]">
+                                  {lanePct >= 99 ? "FINISH" : `${lanePct}%`}
                                 </span>
                               </div>
-                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#111827]">
+                              <div className="relative h-3 w-full overflow-hidden rounded-full bg-[#12161F]">
                                 <div
-                                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#0EA5E9] to-[#F59E0B] transition-all duration-700"
+                                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#0EA5E9] to-[#F59E0B] transition-all duration-150"
                                   style={{ width: `${lanePct}%` }}
                                 />
                               </div>
@@ -1480,9 +1793,13 @@ export function GiveawayFlowModal({
 
                   {animationMode === "knockout" && (() => {
                     const itemsWithState = raceContenders.map((name, idx) => {
-                      const isWinner = winnerNameSet.has(name.trim().toLowerCase());
-                      const h = fnv1aHash(`${drawResult?.id || "ko"}:${name}:${idx}`);
-                      const waveThreshold = 0.1 + ((h % 800) / 1000); // randomized elimination wave [0.10..0.90)
+                      const isWinner =
+                        currentRevealWinner
+                          ? name.trim().toLowerCase() ===
+                            currentRevealWinner.username.trim().toLowerCase()
+                          : winnerNameSet.has(name.trim().toLowerCase());
+                      const h = fnv1aHash(`${drawResult?.id || "ko"}:${activeWinnerIndex}:${name}:${idx}`);
+                      const waveThreshold = 0.08 + ((h % 820) / 1000);
                       const eliminated = !isWinner && progressRatio > waveThreshold;
                       return { name, idx, isWinner, eliminated };
                     });
@@ -1492,7 +1809,7 @@ export function GiveawayFlowModal({
                       <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#232D4B] bg-[#080A12] p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-ui text-xs font-bold tracking-wider text-[#F59E0B] uppercase">
-                            ⚡ Knockout Survival · {aliveCount} Left / {knockedOutCount} Out · {countdownLeft}s
+                            Knockout Survival ({itemsWithState.length} Arena) · {aliveCount} Left / {knockedOutCount} Out · {countdownLeft}s
                           </p>
                           <div className="flex items-center gap-1 text-[10px]">
                             {([12, 25, 50, "all"] as const).map((lim) => (
@@ -1506,7 +1823,7 @@ export function GiveawayFlowModal({
                                     : "bg-[#111827] text-[#A5AEC8] hover:text-[#F8FAFC]"
                                 }`}
                               >
-                                {lim === "all" ? `All (${filteredComments.length})` : lim}
+                                {lim === "all" ? "48 Arena" : lim}
                               </button>
                             ))}
                           </div>
@@ -1534,9 +1851,9 @@ export function GiveawayFlowModal({
                     );
                   })()}
 
-                  <p className="mt-5 text-xs text-[#A5AEC8]">
+                  <p className="mt-4 text-xs text-[#9CA3AF]">
                     Sampling cryptographically from {filteredComments.length} plotted
-                    entries...
+                    entries · {spinningCandidate ? `Active: ${spinningCandidate}` : "Verifying RNG..."}
                   </p>
                 </div>
               )}
@@ -1649,13 +1966,28 @@ export function GiveawayFlowModal({
 
                   {pickOneByOne &&
                     revealedCount < drawResult.winners.length && (
-                      <Button
-                        className="w-full"
-                        style={{ backgroundColor: accentColor }}
-                        onClick={() => setRevealedCount((c) => c + 1)}
-                      >
-                        Reveal Winner #{revealedCount + 1}
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          className="flex-1"
+                          style={{ backgroundColor: accentColor }}
+                          onClick={() => {
+                            setActiveWinnerIndex(revealedCount);
+                            setRevealProgress(0);
+                            setCountdownLeft(durationSec);
+                            setStage("revealing");
+                          }}
+                        >
+                          <Sparkles className="h-4 w-4" />
+                          Reveal Next Winner (#{revealedCount + 1} of{" "}
+                          {drawResult.winners.length})
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => setRevealedCount(drawResult.winners.length)}
+                        >
+                          Show All Remaining
+                        </Button>
+                      </div>
                     )}
 
                   {/* Backup Substitutes */}
@@ -1696,7 +2028,7 @@ export function GiveawayFlowModal({
                       }}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Reroll Winner(s)
+                      Redraw / Reroll
                     </Button>
                     <Button
                       variant="outline"

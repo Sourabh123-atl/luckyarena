@@ -73,6 +73,7 @@ export interface PrizeWheelProps {
   size?: "md" | "lg";
   centerLabel?: string;
   guaranteedWinners?: string[];
+  maxSlices?: number;
   className?: string;
 }
 
@@ -84,11 +85,12 @@ export function PrizeWheel({
   size = "lg",
   centerLabel,
   guaranteedWinners,
+  maxSlices = 40,
   className,
 }: PrizeWheelProps) {
   const displayItems = React.useMemo(
-    () => buildWheelDisplaySlices(items, 40, guaranteedWinners),
-    [items, guaranteedWinners]
+    () => buildWheelDisplaySlices(items, maxSlices, guaranteedWinners),
+    [items, maxSlices, guaranteedWinners]
   );
 
   const count = displayItems.length;
@@ -96,20 +98,32 @@ export function PrizeWheel({
   const outerR = 236;
   const hubR = count >= 24 ? 30 : 36;
 
-  // Dynamic typography & max character limit so 20-30+ names stay crisp
+  // Dynamic typography & max character limit so 40-130 slices stay crisp
   const fontSize =
     count <= 8
       ? 14.5
-      : count <= 14
-      ? 12
-      : count <= 22
-      ? 10
-      : count <= 32
-      ? 8.5
-      : 7.4;
+      : count <= 16
+      ? 11.5
+      : count <= 28
+      ? 9.2
+      : count <= 48
+      ? 7.2
+      : count <= 80
+      ? 5.3
+      : count <= 110
+      ? 4.2
+      : 3.6;
 
   const maxChars =
-    count <= 8 ? 18 : count <= 16 ? 16 : count <= 26 ? 14 : 12;
+    count <= 8
+      ? 18
+      : count <= 16
+      ? 16
+      : count <= 32
+      ? 14
+      : count <= 64
+      ? 12
+      : 10;
 
   const sizeClass =
     size === "lg"
@@ -232,8 +246,8 @@ export function PrizeWheel({
                   <path
                     d={describeWedge(outerR, startAngle, endAngle)}
                     fill={palette.fill}
-                    stroke="rgba(255,255,255,0.38)"
-                    strokeWidth={count > 24 ? "1" : "1.5"}
+                    stroke="rgba(255,255,255,0.34)"
+                    strokeWidth={count > 64 ? "0.55" : count > 24 ? "0.95" : "1.5"}
                   />
                   <text
                     x={labelX}
@@ -293,9 +307,9 @@ export function PrizeWheel({
         )}
       </div>
 
-      {items.length > 40 && (
-        <p className="mt-3 text-[11px] text-[#A5A4C4]">
-          Showing 40 representative slices of {items.length} total entries (all {items.length} entries remain in the cryptographic draw pool).
+      {items.length > maxSlices && (
+        <p className="mt-3 text-center text-[11px] text-[#A5A4C4]">
+          Showing {maxSlices} representative wheel slices of {items.length} entries (all {items.length} entries appear in the zoom ticker &amp; cryptographic draw pool).
         </p>
       )}
     </div>

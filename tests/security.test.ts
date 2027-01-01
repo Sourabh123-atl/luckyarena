@@ -1113,4 +1113,14 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
       "https://custom-ig.example.com/giveaways/instagram"
     );
   });
+
+  it("29. Spin wheel preserves drawn winners across 300-entry pools capped at 130 slices", () => {
+    const threeHundred = Array.from({ length: 300 }, (_, i) => `@Player_${i}`);
+    const multiWinners = ["@Player_7", "@Player_149", "@Player_299"];
+    const slices = buildWheelDisplaySlices(threeHundred, 130, multiWinners);
+    assert.equal(slices.length, 130);
+    for (const w of multiWinners) {
+      assert.ok(slices.includes(w), `Expected ${w} in 130-slice wheel`);
+    }
+  });
 });
