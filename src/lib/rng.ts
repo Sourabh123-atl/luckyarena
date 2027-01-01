@@ -127,12 +127,16 @@ export function executeSecureDraw(options: DrawOptions): DrawExecutionResult {
     const seen = new Set<string>();
     const deduped: GiveawayComment[] = [];
     for (const item of filtered) {
-      const key = item.username.trim().toLowerCase().replace(/^@/, "");
-      if (seen.has(key)) {
+      const userKey = item.username.trim().toLowerCase().replace(/^@/, "");
+      const acctId = (item.platformAccountId || item.authorChannelId || "")
+        .trim()
+        .toLowerCase();
+      if (seen.has(`u:${userKey}`) || (acctId && seen.has(`id:${acctId}`))) {
         duplicatesRemoved += 1;
         continue;
       }
-      seen.add(key);
+      seen.add(`u:${userKey}`);
+      if (acctId) seen.add(`id:${acctId}`);
       deduped.push(item);
     }
     filtered = deduped;

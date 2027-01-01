@@ -1123,4 +1123,43 @@ describe("LuckyArena Anti-Fake User & Fraud Prevention System", () => {
       assert.ok(slices.includes(w), `Expected ${w} in 130-slice wheel`);
     }
   });
+
+  it("30. Deduplicates repeat comments by either username or platformAccountId (1 entry per user)", () => {
+    const res = executeSecureDraw({
+      winnerCount: 1,
+      deduplicateUsers: true,
+      participants: [
+        {
+          id: "c1",
+          platformAccountId: "UC_SAME_USER",
+          username: "@RepeatPlayer",
+          commentText: "First comment",
+          commentedAt: "2026-12-01T10:00:00.000Z",
+        },
+        {
+          id: "c2",
+          platformAccountId: "UC_SAME_USER",
+          username: "@RepeatPlayer_Renamed",
+          commentText: "Second comment from same channel ID",
+          commentedAt: "2026-12-01T10:01:00.000Z",
+        },
+        {
+          id: "c3",
+          username: "repeatplayer",
+          commentText: "Third comment matching username case-insensitively",
+          commentedAt: "2026-12-01T10:02:00.000Z",
+        },
+        {
+          id: "c4",
+          platformAccountId: "UC_OTHER_USER",
+          username: "@SecondUniqueUser",
+          commentText: "Unique entry",
+          commentedAt: "2026-12-01T10:03:00.000Z",
+        },
+      ],
+    });
+
+    assert.equal(res.eligibleParticipants.length, 2);
+    assert.equal(res.duplicatesRemoved, 2);
+  });
 });

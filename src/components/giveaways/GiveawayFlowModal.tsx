@@ -63,37 +63,37 @@ const REVEAL_METHODS: Array<{
   {
     id: "wheel",
     label: "Spin Wheel",
-    desc: "130 slices + 7-name zoom",
+    desc: "All entries + zoom window",
     icon: <Disc3 className="h-3.5 w-3.5" />,
   },
   {
     id: "spinning",
     label: "Slot Reel",
-    desc: "Decelerating 7-slot reel",
+    desc: "All-entry decelerating reel",
     icon: <Sliders className="h-3.5 w-3.5" />,
   },
   {
     id: "race",
     label: "Rocket Race",
-    desc: "8 rockets sprint to finish",
+    desc: "All-entry rocket sprint",
     icon: <Rocket className="h-3.5 w-3.5" />,
   },
   {
     id: "knockout",
     label: "Knockout",
-    desc: "Up to 48-entry survival",
+    desc: "All-entry elimination",
     icon: <Zap className="h-3.5 w-3.5" />,
   },
   {
     id: "lootbox",
     label: "Mystery Cards",
-    desc: "9 cards · golden reveal",
+    desc: "1 card per user · gold reveal",
     icon: <Gift className="h-3.5 w-3.5" />,
   },
   {
     id: "countdown",
     label: "Countdown",
-    desc: "Dramatic timer reveal",
+    desc: "All-pool live scanner",
     icon: <Clock className="h-3.5 w-3.5" />,
   },
 ];
@@ -377,9 +377,15 @@ export function GiveawayFlowModal({
     const out: GiveawayComment[] = [];
     for (const c of counted) {
       const norm = c.username.trim().toLowerCase().replace(/^@/, "");
+      const acctId = (c.platformAccountId || c.authorChannelId || "")
+        .trim()
+        .toLowerCase();
       if (excludeDuplicates) {
-        if (seen.has(norm)) continue;
-        seen.add(norm);
+        if (seen.has(`u:${norm}`) || (acctId && seen.has(`id:${acctId}`))) {
+          continue;
+        }
+        seen.add(`u:${norm}`);
+        if (acctId) seen.add(`id:${acctId}`);
       }
       out.push(c);
     }
@@ -637,7 +643,7 @@ export function GiveawayFlowModal({
     [winnerNamesList]
   );
 
-  // Build deterministic reel/zoom sequence ending cleanly on the active winner
+  // Build deterministic reel/zoom sequence covering ALL unique participants and ending cleanly on the active winner
   const zoomAndSlotStrip = React.useMemo(() => {
     const targetName = currentRevealWinner?.username || "@Winner";
     const seed = `${drawResult?.id || "strip"}:${activeWinnerIndex}`;
@@ -648,8 +654,8 @@ export function GiveawayFlowModal({
       seed
     );
     const strip: string[] = [];
-    const totalLen = 40;
-    const landingIdx = 34;
+    const totalLen = Math.max(40, others.length + 6);
+    const landingIdx = totalLen - 4;
     for (let i = 0; i < totalLen; i++) {
       if (i === landingIdx) {
         strip.push(targetName);
@@ -737,39 +743,42 @@ export function GiveawayFlowModal({
     winnerNameSet,
   ]);
 
-  // 9 Mystery Cards with a seeded randomized golden card slot revealed last
+  // Mystery Cards: 1 card per unique participant, flipped in staggered waves with winner's gold card flipped LAST
   const mysteryDeck = React.useMemo(() => {
     const targetName = currentRevealWinner?.username || "@Winner";
     const seed = `${drawResult?.id || "cards"}:${activeWinnerIndex}`;
-    const goldSlot = fnv1aHash(seed) % 9;
-    const decoys = shuffleWithSeed(
-      filteredComments
-        .map((c) => c.username)
-        .filter((n) => n.trim().toLowerCase() !== targetName.trim().toLowerCase()),
-      seed
+    const rawNames = filteredComments.map((c) => c.username);
+    const pool =
+      rawNames.length > 0
+        ? rawNames
+        : [targetName];
+    const shuffledPool = shuffleWithSeed(pool, seed);
+    let goldSlot = shuffledPool.findIndex(
+      (n) => n.trim().toLowerCase() === targetName.trim().toLowerCase()
     );
-    const revealOrder = shuffleWithSeed(
-      Array.from({ length: 9 }, (_, i) => i).filter((i) => i !== goldSlot),
+    if (goldSlot === -1) {
+      shuffledPool[fnv1aHash(seed) % shuffledPool.length] = targetName;
+      goldSlot = fnv1aHash(seed) % shuffledPool.length;
+    }
+
+    const loserIndices = shuffleWithSeed(
+      shuffledPool.map((_, i) => i).filter((i) => i !== goldSlot),
       `${seed}-flip`
     );
     const orderMap = new Map<number, number>();
-    revealOrder.forEach((slotIdx, seqIdx) => orderMap.set(slotIdx, seqIdx));
-    orderMap.set(goldSlot, 8); // Golden card flips LAST
+    loserIndices.forEach((slotIdx, seqIdx) => orderMap.set(slotIdx, seqIdx));
+    const totalLosers = Math.max(1, loserIndices.length);
 
-    let decoyCursor = 0;
-    return Array.from({ length: 9 }, (_, slotIdx) => {
+    return shuffledPool.map((name, slotIdx) => {
       const isWinnerCard = slotIdx === goldSlot;
-      const name = isWinnerCard
-        ? targetName
-        : decoys.length > 0
-        ? decoys[decoyCursor++ % decoys.length]
-        : "@Challenger";
       const flipSeq = orderMap.get(slotIdx) ?? slotIdx;
       return {
         slotIdx,
         name,
         isWinnerCard,
-        flipThreshold: isWinnerCard ? 0.85 : 0.08 + flipSeq * 0.09,
+        flipThreshold: isWinnerCard
+          ? 0.86
+          : 0.06 + (flipSeq / totalLosers) * 0.74,
       };
     });
   }, [drawResult, activeWinnerIndex, currentRevealWinner, filteredComments]);
@@ -1534,17 +1543,25 @@ export function GiveawayFlowModal({
                   </div>
 
                   {animationMode === "countdown" && (
-                    <div className="relative my-6 flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#232D4B] bg-[#080A12] shadow-[0_0_40px_-10px_rgba(139,92,246,0.75)]">
-                      <div
-                        className="absolute inset-0 rounded-full border-4 transition-all duration-300"
-                        style={{
-                          borderColor: accentColor,
-                          clipPath: `inset(0 0 ${revealProgress * 100}% 0)`,
-                        }}
-                      />
-                      <span className="font-display text-6xl font-bold tabular-nums text-[#F8FAFC]">
-                        {countdownLeft}
-                      </span>
+                    <div className="flex w-full max-w-2xl flex-col items-center space-y-5">
+                      <div className="relative my-2 flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#321D57] bg-[#090612] shadow-[0_0_48px_-10px_rgba(236,72,153,0.75)]">
+                        <div
+                          className="absolute inset-0 rounded-full border-4 transition-all duration-300"
+                          style={{
+                            borderColor: accentColor,
+                            clipPath: `inset(0 0 ${revealProgress * 100}% 0)`,
+                          }}
+                        />
+                        <span className="font-display text-6xl font-bold tabular-nums text-[#F8FAFC]">
+                          {countdownLeft}
+                        </span>
+                      </div>
+                      <p className="font-display text-sm font-bold text-[#FBBF24]">
+                        Scanning {filteredComments.length} Unique Participants:{" "}
+                        <span className="text-[#F8F7FF]">
+                          {spinningCandidate || "Verifying..."}
+                        </span>
+                      </p>
                     </div>
                   )}
 
@@ -1637,13 +1654,13 @@ export function GiveawayFlowModal({
                     <div className="w-full max-w-2xl space-y-4">
                       <div className="flex items-center justify-between">
                         <p className="font-ui text-xs font-bold tracking-wider text-[#F59E0B] uppercase">
-                          Mystery Cards (9 Cards · Final Gold Reveal)
+                          Mystery Cards ({mysteryDeck.length} Unique Users · Final Gold Reveal)
                         </p>
                         <span className="font-mono text-xs text-[#9CA3AF]">
                           {countdownLeft}s
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid max-h-80 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
                         {mysteryDeck.map((card) => {
                           const flipped = revealProgress >= card.flipThreshold;
                           return (
@@ -1654,39 +1671,39 @@ export function GiveawayFlowModal({
                                 scale:
                                   flipped && card.isWinnerCard ? 1.04 : 1,
                               }}
-                              transition={{ duration: 0.35 }}
-                              className={`flex min-h-24 flex-col items-center justify-center rounded-2xl border p-3 text-center transition-colors ${
+                              transition={{ duration: 0.3 }}
+                              className={`flex min-h-20 flex-col items-center justify-center rounded-2xl border p-2.5 text-center transition-colors ${
                                 !flipped
-                                  ? "border-[#263044] bg-[#12161F]"
+                                  ? "border-[#321D57] bg-[#180E2B]"
                                   : card.isWinnerCard
-                                  ? "border-2 border-[#F59E0B] bg-gradient-to-br from-[#F59E0B]/25 to-[#12161F] shadow-[0_0_28px_-6px_rgba(245,158,11,0.75)]"
-                                  : "border-[#1F2633] bg-[#10141D] opacity-65"
+                                  ? "border-2 border-[#FBBF24] bg-gradient-to-br from-[#FBBF24]/25 to-[#180E2B] shadow-[0_0_28px_-6px_rgba(251,191,36,0.78)]"
+                                  : "border-[#321D57] bg-[#130A22] opacity-65"
                               }`}
                             >
                               {!flipped ? (
                                 <>
-                                  <Gift className="h-6 w-6 text-[#4F46E5]" />
-                                  <span className="mt-1 font-ui text-[11px] font-bold text-[#9CA3AF]">
+                                  <Gift className="h-5 w-5 text-[#EC4899]" />
+                                  <span className="mt-1 font-ui text-[10px] font-bold text-[#B4A7D6]">
                                     Card #{card.slotIdx + 1}
                                   </span>
                                 </>
                               ) : card.isWinnerCard ? (
                                 <>
-                                  <Trophy className="h-5 w-5 text-[#F59E0B]" />
-                                  <span className="mt-1 line-clamp-1 font-display text-sm font-bold text-[#FEF3C7]">
+                                  <Trophy className="h-4.5 w-4.5 text-[#FBBF24]" />
+                                  <span className="mt-1 line-clamp-1 font-display text-xs font-bold text-[#FEF3C7]">
                                     {card.name}
                                   </span>
-                                  <span className="text-[10px] font-bold text-[#F59E0B] uppercase">
+                                  <span className="text-[9px] font-bold text-[#FBBF24] uppercase">
                                     Gold Winner
                                   </span>
                                 </>
                               ) : (
                                 <>
-                                  <span className="line-clamp-1 text-xs font-semibold text-[#9CA3AF]">
+                                  <span className="line-clamp-1 text-[11px] font-semibold text-[#B4A7D6]">
                                     {card.name}
                                   </span>
-                                  <span className="mt-0.5 text-[10px] text-[#9CA3AF]/60">
-                                    Not Selected
+                                  <span className="mt-0.5 text-[9px] text-[#B4A7D6]/60">
+                                    Eliminated
                                   </span>
                                 </>
                               )}
