@@ -72,9 +72,9 @@ const PICKER_PLATFORMS = [
   {
     id: "instagram",
     title: "Instagram Picker",
-    description: "Connect Meta Professional accounts via OAuth or CSV fallback.",
+    description: "Launch the connected Instagram Comment Picker or official Meta OAuth draw.",
     href: "/giveaways/instagram",
-    badge: "Meta OAuth",
+    badge: "Live Picker",
     accent: "from-pink-500/20 to-[#1D1B3B] border-pink-500/35 hover:border-pink-400/70",
     iconWrap: "bg-pink-500/15 text-pink-300 border-pink-500/35",
     icon: <InstagramIcon className="h-5 w-5" />,

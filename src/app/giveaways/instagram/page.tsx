@@ -717,15 +717,23 @@ export default function InstagramGiveawayPage() {
       {workspaceMode === "connected" ? (
         <Card className="overflow-hidden border-[#1F2633] bg-[#12161F]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2633] bg-[#10141D] px-4 py-2.5 text-xs">
-            <div className="flex items-center gap-2 text-[#9CA3AF]">
+            <div className="flex flex-wrap items-center gap-2 text-[#9CA3AF]">
               <Badge variant="success">
                 <CheckCircle2 className="h-3 w-3" />
                 Connected
               </Badge>
+              <a
+                href={externalIgUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-[11px] text-[#0EA5E9] underline-offset-2 hover:underline"
+              >
+                {externalIgUrl}
+              </a>
               <span>
-                LuckyArena Cloud Run App connected · Embed load na ho toh{" "}
+                · Frame load na ho toh{" "}
                 <strong className="text-[#F4F6FB]">Open in New Tab</strong>{" "}
-                click karein.
+                use karein.
               </span>
             </div>
             <div className="flex items-center gap-2">
