@@ -723,7 +723,7 @@ export default function InstagramGiveawayPage() {
                 Connected
               </Badge>
               <span>
-                External Instagram Picker active · Embed load na ho toh{" "}
+                LuckyArena Cloud Run App connected · Embed load na ho toh{" "}
                 <strong className="text-[#F4F6FB]">Open in New Tab</strong>{" "}
                 click karein.
               </span>

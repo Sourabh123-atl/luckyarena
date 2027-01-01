@@ -140,7 +140,7 @@ export function normalizeCocTag(tag: string): string {
 }
 
 export const DEFAULT_EXTERNAL_IG_PICKER_URL =
-  "https://lucky-arena-4--5774jxrq.preview.emergentagent.com/giveaways/instagram";
+  "https://luckyarena-737033159271.asia-southeast1.run.app/";
 
 /**
  * Validates that an external embed/link URL uses HTTPS with a non-opaque origin.
